@@ -91,11 +91,16 @@ setup.sh            # entrypoint do setup pós-instalação
 - Em modo agente nunca abrir TUI nem pedido de senha automaticamente; se uma
   etapa precisar de root, retornar erro estruturado indicando o comando exato
   ou pedir autorização explícita.
-- Linguagem da aplicação: decisão pendente. Recomendação inicial: **Go** com
-  Bubble Tea + Lip Gloss + Bubbles/Huh (single binary, produtivo para wizard e
-  streaming de logs; `gum` já é do mesmo ecossistema Charmbracelet). Alternativa
-  igualmente boa: **Rust** com Ratatui + Crossterm. Para o MVP, shell + `gum`
-  também serve como interface humana sobre os mesmos módulos.
+- Linguagem decidida: **Go** com **Bubble Tea + Lip Gloss + Bubbles/Huh**.
+- Aplicação em repositório próprio: **`rmnicola/rn-setup`** (clone em
+  `~/Documents/rn-setup`), separado do repo de configs `rmnicola/Dotfiles`.
+  Ele terá GitHub Releases com binário estático + checksums; o bootstrap no
+  Dotfiles terá uma etapa que baixa o binário do release, valida o checksum e
+  executa. Go instalado na máquina via `omarchy install dev-env go`
+  (`mise` → `go1.27.5`, shim em `~/.local/share/mise/shims/go`).
+- O app é um binário único `rn-setup` com motor de etapas compartilhado:
+  TUI humana (Bubble Tea) e CLI de agente (`list/plan/apply/verify/status`,
+  `--json`/NDJSON, sem prompts). Primeira etapa a portar: `cleanup`.
 
 - Ordem das etapas planejadas:
   1. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
