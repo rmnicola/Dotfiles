@@ -181,8 +181,10 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `steam` + `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
   `lib32-gamemode` e grupo `gamemode`.
 - **LED RGB da placa-mãe (desktop):** ASUS TUF GAMING B550M-PLUS WIFI II,
-  controlador USB AURA `0b05:1939`; controle via `openrgb` (extra), testar
-  modo Off e persistir em serviço/autostart; alternativa BIOS Aura Off.
+  controlador USB AURA `0b05:1939`; controle via `openrgb` (extra). Testado
+  `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
+  de apps da etapa 2**. Persistência após boot/suspensão fica para depois
+  (serviço/autostart ou BIOS Aura Off).
 - **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`, boot
   systemd-boot + UKI, Secure Boot atualmente desligado; Omarchy x86 usa
   initramfs busybox com hook `encrypt`, então TPM2 do `systemd-cryptenroll`
