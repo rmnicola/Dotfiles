@@ -30,7 +30,10 @@ description: >
 2. **Nada de senha surpresa.** Nunca rodar `sudo`, `pkexec` ou qualquer coisa
    que abra pedido de senha/diálogo sem explicar antes exatamente o comando e
    o motivo e ter autorização explícita do usuário. Quando possível, mostrar
-   o comando para o usuário rodar no terminal dele.
+   o comando para o usuário rodar no terminal dele. O helper `run_root` do
+   setup só usa `pkexec` se `OMARCHY_SETUP_ALLOW_PKEXEC=1` estiver definido
+   após autorização explícita; sem terminal e sem isso, ele falha com
+   mensagem explicando o comando que precisa de root.
 3. Trabalhar na branch da máquina (`desktop` agora; `laptop` depois). Não
    pushar mudanças experimentais direto na `main`.
 4. Manter commits/arquivos específicos da máquina separados da base comum,
@@ -66,19 +69,57 @@ setup.sh            # entrypoint do setup pós-instalação
 
 ## Ideia do setup pós-Omarchy
 
+- Ordem de uso: primeiro o usuário configura o agente de IA; depois roda o
+  script de setup pós-instalação do Omarchy.
+- O setup deve ter **dois caminhos de execução**: rodado por um agente de IA
+  (sem TTY, não interativo) ou rodado manualmente pelo usuário no terminal,
+  dependendo de acesso à internet/agente. O mesmo entrypoint deve servir aos
+  dois, com `--dry-run`, `--only`, idempotência e sem prompts desnecessários.
 - `./setup.sh` deve ser o instalador do sistema pós-instalação do Omarchy,
   composto por etapas/módulos testáveis (com `--dry-run`, idempotência, backup
   de colisões em `~/.local/state/dotfiles/backups/<timestamp>/` e `verify`).
 - Cada coisa testada e aprovada vira um passo/módulo ou configuração no repo.
-- Etapas planejadas:
-  - **Terminal (mais importante):** setup do shell/terminal, começando pelo
-    **Zsh**; depois configuração do terminal escolhido e **Starship**.
-  - **Aplicações sempre usadas:** listas de pacotes e comandos nativos do
-    Omarchy (`omarchy pkg add`, `omarchy pkg aur add`, `omarchy install ...`).
-  - **Git:** configuração de nome/e-mail e login GitHub — pode ser um wrapper
-    em torno de `omarchy setup git`.
-  - **Outros configs:** OpenCode, terminal, Neovim, hooks/Omarchy, overrides
-    Hyprland em Lua etc., conforme forem decididos e testados.
+- Ordem das etapas planejadas:
+  1. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
+     usuário não quer (decisões abaixo).
+  2. **Terminal (mais importante):** setup do shell/terminal, começando pelo
+     **Zsh**; depois configuração do terminal escolhido e **Starship**.
+  3. **Aplicações sempre usadas:** listas de pacotes e comandos nativos do
+     Omarchy (`omarchy pkg add`, `omarchy pkg aur add`, `omarchy install ...`).
+  4. **Git:** configuração de nome/e-mail e login GitHub — pode ser um wrapper
+     em torno de `omarchy setup git`.
+  5. **Outros configs:** OpenCode, terminal, Neovim, hooks/Omarchy, overrides
+     Hyprland em Lua etc., conforme forem decididos e testados.
+
+## Cleanup do Omarchy (decisões de 2026-12-19)
+
+### Remover
+
+- Web apps/launchers em `~/.local/share/applications`: **Basecamp, ChatGPT,
+  Discord, Google Contacts, Google Maps, Google Messages, Google Photos, HEY,
+  Netflix, Spotify, WhatsApp, X, YouTube, Zoom**.
+- Launcher **Game Vibes**.
+- Pacotes: **`cliamp`**, **`libreoffice-fresh`**, **`flowtunes`**.
+- O Discord pré-instalado é só web app; o cliente nativo desejado será
+  instalado depois, na etapa de aplicações (não no cleanup).
+- WhatsApp web sai; o cliente de WhatsApp escolhido pelo usuário será
+  instalado depois.
+
+### Manter (por enquanto)
+
+- Todos os componentes da base do Omarchy (Hyprland, Quickshell, UWSM/OWE,
+  etc.), wrappers de sistema, launchers de agentes, **Activity Monitor
+  (`btop`)**, **Herdr**.
+- Pacotes: **`aether`**, **`pinta`**, `obsidian`, `omacut`, `monologue`,
+  `omacalc`, `omawrite`, `hype`, `signed`, `fantasi` (e os demais apps Omarchy
+  mantidos); `libreoffice-fresh`, `cliamp` e `flowtunes` saem.
+- Atalhos pré-instalados: nenhum incomoda por enquanto; manter.
+- **Dock/painel inferior e tray:** o usuário quer remover o painel de baixo,
+  mas isso fica para a etapa de configuração (junto com quais widgets padrão
+  ficam), não no cleanup.
+- Não criar o marker `~/.local/state/omarchy/preinstalls-removed` por enquanto:
+  ele desliga os atalhos de preinstalls e o menu de preinstalls; o cleanup do
+  repo remove só os itens escolhidos.
 
 ## Decisões já tomadas
 
@@ -135,6 +176,14 @@ setup.sh            # entrypoint do setup pós-instalação
 - Skill `rn-setup` e `AGENTS.md` global agora vivem no repo em `config/agents/`
   e são linkados por `links.manifest` para `~/.agents/` e para os diretórios
   de skills de cada harness.
+- Módulo `cleanup` criado em `setup/modules/cleanup.sh` com as decisões acima
+  (remove `cliamp`, `libreoffice-fresh`, `flowtunes` e os 15 launchers
+  escolhidos; mantém o resto). Testes passam 8/8; `./setup.sh --dry-run`
+  mostra a lista exata. **Ainda não aplicado no sistema**: remoção de pacotes
+  precisa de root; remover os launchers só será feito junto com a aplicação do
+  cleanup, após autorização do usuário.
+- O módulo `cleanup` é o primeiro na ordem padrão do `setup.sh`:
+  `cleanup`, `links`, `zsh`, `verify`.
 
 ## Notas técnicas úteis
 

@@ -19,10 +19,10 @@ Usage: ./setup.sh [options]
 
 Options:
   --dry-run           Show what would change without modifying the system
-  --only <modules>    Comma-separated modules to run: links,zsh,verify
+  --only <modules>    Comma-separated modules to run: cleanup,links,zsh,verify
   -h, --help          Show this help
 
-Default: links, zsh, verify (verify is skipped in --dry-run).
+Default: cleanup, links, zsh, verify (verify is skipped in --dry-run).
 EOF
 }
 
@@ -62,14 +62,14 @@ done
 if ((only_mode == 1)); then
   modules=("${only_modules[@]}")
 elif [[ "$DRY_RUN" == 1 ]]; then
-  modules=(links zsh)
+  modules=(cleanup links zsh)
 else
-  modules=(links zsh verify)
+  modules=(cleanup links zsh verify)
 fi
 
 for module in "${modules[@]}"; do
   case "$module" in
-    links|zsh|verify) ;;
+    cleanup|links|zsh|verify) ;;
     *)
       echo "error: unknown module: $module" >&2
       exit 2
@@ -79,6 +79,8 @@ done
 
 # shellcheck source=setup/lib.sh
 source "$REPO_ROOT/setup/lib.sh"
+# shellcheck source=setup/modules/cleanup.sh
+source "$REPO_ROOT/setup/modules/cleanup.sh"
 # shellcheck source=setup/modules/links.sh
 source "$REPO_ROOT/setup/modules/links.sh"
 # shellcheck source=setup/modules/zsh.sh
@@ -88,6 +90,7 @@ source "$REPO_ROOT/setup/verify.sh"
 
 for module in "${modules[@]}"; do
   case "$module" in
+    cleanup) module_cleanup ;;
     links) module_links ;;
     zsh) module_zsh ;;
     verify) verify_all ;;

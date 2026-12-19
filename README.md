@@ -34,7 +34,8 @@ and Zsh configuration.
 
 ```sh
 ./setup.sh --dry-run
-./setup.sh                 # links + Zsh module + verify
+./setup.sh                 # cleanup + links + Zsh module + verify
+./setup.sh --only cleanup
 ./setup.sh --only links
 ./setup.sh --only zsh
 ./setup.sh --only verify
