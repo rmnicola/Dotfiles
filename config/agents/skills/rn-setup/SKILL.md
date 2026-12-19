@@ -105,14 +105,36 @@ setup.sh            # entrypoint do setup pós-instalação
 - Ordem das etapas planejadas:
   1. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
      usuário não quer (decisões abaixo).
-  2. **Terminal (mais importante):** setup do shell/terminal, começando pelo
-     **Zsh**; depois configuração do terminal escolhido e **Starship**.
-  3. **Aplicações sempre usadas:** listas de pacotes e comandos nativos do
-     Omarchy (`omarchy pkg add`, `omarchy pkg aur add`, `omarchy install ...`).
-  4. **Git:** configuração de nome/e-mail e login GitHub — pode ser um wrapper
-     em torno de `omarchy setup git`.
-  5. **Outros configs:** OpenCode, terminal, Neovim, hooks/Omarchy, overrides
-     Hyprland em Lua etc., conforme forem decididos e testados.
+  2. **Instalação de aplicações/pacotes:** instalar o que o usuário quer usar
+     via métodos nativos do Omarchy (`omarchy install ...`, `omarchy pkg add`,
+     `omarchy pkg aur add`) e manter um **manifesto declarativo de apps** na
+     etapa `apps` do `rn-setup`. Lista inicial decidida em 2026-12-19:
+     **Firefox** (`omarchy install browser firefox`), **Zsh**
+     (`zsh`, `zsh-syntax-highlighting`, `zsh-completions`), **Starship**
+     (`starship`, já vem na base), **Steam + ferramentas de gaming**
+     (`steam`, `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
+     `lib32-gamemode`, usuário no grupo `gamemode`; via
+     `omarchy install gaming tools` + Steam). Mais apps serão decididos aos
+     poucos (ex.: Discord nativo e cliente de WhatsApp depois).
+  3. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
+     (wrapper em torno de `omarchy setup git`), Steam/Gamescope, OpenCode,
+     Neovim (básico por enquanto), hooks/Omarchy, overrides Hyprland em Lua
+     etc., conforme forem decididos e testados.
+
+## Regra ao instalar aplicações (follow-up obrigatório)
+
+Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
+
+1. Instalar pelo método nativo adequado (Omarchy/`pacman`/AUR/etc.).
+2. **Fazer follow-up com o usuário** para validar se aquilo deve virar parte
+   permanente do setup e qual é a forma reproduzível (instalador nativo do
+   Omarchy, pacote Arch, AUR, configuração extra).
+3. Registrar a decisão no manifesto da etapa `apps` do `rn-setup` (ou na skill,
+   enquanto a etapa não existir no código), com idempotência, dry-run e verify.
+4. Se o usuário disser que é algo pontual/temporário, registrar como fora do
+   setup e não incluir no manifesto.
+5. Nunca deixar uma instalação sem estar decidida/registrada: o estado da
+   máquina não é a fonte da verdade; o manifesto do setup é.
 
 ## Cleanup do Omarchy (decisões de 2026-12-19)
 

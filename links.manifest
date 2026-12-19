@@ -8,3 +8,4 @@ agents/skills/rn-setup      .codex/skills/rn-setup
 agents/skills/rn-setup      .pi/agent/skills/rn-setup
 agents/skills/rn-setup      .gemini/config/skills/rn-setup
 agents/skills/rn-setup      .hermes/skills/rn-setup
+applications/steam.desktop  .local/share/applications/steam.desktop
