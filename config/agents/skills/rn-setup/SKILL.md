@@ -79,6 +79,24 @@ setup.sh            # entrypoint do setup pós-instalação
   composto por etapas/módulos testáveis (com `--dry-run`, idempotência, backup
   de colisões em `~/.local/state/dotfiles/backups/<timestamp>/` e `verify`).
 - Cada coisa testada e aprovada vira um passo/módulo ou configuração no repo.
+## Interfaces do setup
+
+- O setup precisa ter **duas interfaces sobre o mesmo motor**:
+  - **Humana:** TUI interativa no terminal — escolher etapas, ver status/progresso,
+    logs, confirmações, dry-run e o que será alterado.
+  - **Agentes:** CLI não interativa para o agente só mandar comandos, com
+    subcomandos previsíveis, saída JSON/NDJSON, exit codes claros e sem prompts
+    interativos (ex.: `setup list --json`, `setup plan --json`,
+    `setup apply --only cleanup --json`, `setup verify --json`).
+- Em modo agente nunca abrir TUI nem pedido de senha automaticamente; se uma
+  etapa precisar de root, retornar erro estruturado indicando o comando exato
+  ou pedir autorização explícita.
+- Linguagem da aplicação: decisão pendente. Recomendação inicial: **Go** com
+  Bubble Tea + Lip Gloss + Bubbles/Huh (single binary, produtivo para wizard e
+  streaming de logs; `gum` já é do mesmo ecossistema Charmbracelet). Alternativa
+  igualmente boa: **Rust** com Ratatui + Crossterm. Para o MVP, shell + `gum`
+  também serve como interface humana sobre os mesmos módulos.
+
 - Ordem das etapas planejadas:
   1. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
      usuário não quer (decisões abaixo).
