@@ -1,7 +1,7 @@
-omarchy/current
-zsh/.zcompdump.omarchy.40005
-omarchy/current/background
-eilmeldung/local_rss_cache.json
-eilmeldung/newsflash.json
-nvim/lazy-lock.json
-voxtype/.env
+# Editor / OS noise
+.DS_Store
+*.swp
+
+# Never commit local runtime state or secrets
+*.backup.*
+.env

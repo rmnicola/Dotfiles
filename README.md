@@ -1,32 +1,56 @@
-# Personal Dotfiles
+# Dotfiles
 
-This repository contains my personal configuration files for a Linux environment centered around **Hyprland**. It is a monorepo that manages configurations for my shell, window manager, editor, and various terminal utilities.
+Personal configuration for Omarchy 4.6.1+ on two machines: **desktop** and **laptop**.
 
-## 📦 Contents
+The repo stores only user-owned overrides and setup automation. Omarchy owns the
+system defaults, themes, and runtime state; generated state stays under XDG
+directories (`~/.config`, `~/.local/share`, `~/.local/state`, `~/.cache`).
 
-### System & UI
-- **Hyprland:** My primary Window Manager configuration. It features a highly customized setup with "special workspaces" dedicated to specific workflows (AI, Music, Docker, Calendars) and integrates with the **Omarchy** framework.
-- **Waybar:** Status bar configuration with custom CSS styling for a clean, flat aesthetic.
-- **Walker:** Application launcher and command runner.
+## Branches
 
-### Terminal & Shell
-- **Shell:** **Zsh** setup that includes:
-  - **Zoxide** for directory navigation.
-  - **FZF** for fuzzy finding.
-  - **FNM** for Node.js version management.
-  - **Starship** for a fast, customizable shell prompt.
-- **Terminals:**
-  - **Ghostty:** My primary terminal emulator.
-  - **Alacritty:** Secondary/Fallback terminal configuration.
-- **Zellij:** Terminal multiplexer with custom keybindings and layouts.
+- `main` — common base shared by both machines (populated once `desktop` is stable).
+- `desktop` — current work branch; desktop testing and desktop-specific overrides.
+- `laptop` — created later from `main` for laptop-specific overrides.
 
-### Editor & Tools
-- **Neovim:** A comprehensive Lua-based configuration utilizing `lazy.nvim` for package management and `stylua` for formatting.
-- **Zk:** Configuration for `zk`, a plain text note-taking tool based on the Zettelkasten method.
-- **Presenterm:** Configuration for terminal-based presentations.
+Keep machine-specific changes in clearly separated files/commits so the common
+base can be promoted to `main` cleanly.
 
-## ⚙️ Structure
+## Layout
 
-This configuration is built on top of the **Omarchy** framework.
-- **Defaults:** The core system defaults are sourced from `~/.local/share/omarchy/`.
-- **User Config:** The files in this repository represent my personal overrides and custom modules, which are mapped to their respective locations in `~/.config/`.
+```text
+config/            # user configs linked into ~/.config (or XDG state/cache)
+setup/             # installer helpers and modules
+tests/             # automated tests for setup logic
+links.manifest     # explicit mapping: config/<source> -> $HOME/<target>
+xdg-exceptions.txt # dot entries allowed directly in $HOME
+setup.sh           # entrypoint
+```
+
+## Setup
+
+The setup is idempotent, supports dry-run, backs up collisions under
+`~/.local/state/dotfiles/backups/<timestamp>/`, and verifies links, XDG hygiene,
+and Zsh configuration.
+
+```sh
+./setup.sh --dry-run
+./setup.sh                 # links + Zsh module + verify
+./setup.sh --only links
+./setup.sh --only zsh
+./setup.sh --only verify
+```
+
+## XDG policy
+
+- Only `~/.config`, `~/.local`, and `~/.cache` should be standard directories in `$HOME`.
+- User shell configs live in `~/.config` (Zsh via `ZDOTDIR` set in `/etc/zsh/zshenv`).
+- Zsh history goes to `~/.local/state/zsh/history`; completion cache to `~/.cache/zsh`.
+- Shared environment lives in `config/uwsm/env.d/20-user`, sourced by both UWSM
+  (Hyprland session) and Zsh.
+- Remaining dot entries are documented, tested exceptions in `xdg-exceptions.txt`.
+
+## Tests
+
+```sh
+./tests/run.sh
+```
