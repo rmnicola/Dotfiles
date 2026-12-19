@@ -168,6 +168,27 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 
 ## Decisões já tomadas
 
+- **Kernel:** manter o kernel padrão que o Omarchy instalar — não fixar uma
+  versão específica (ex.: 7.3.8-4). O padrão do Omarchy já é atualizado e é
+  bom para jogos (BORE, ADIOS, PREEMPT_DYNAMIC, NTSYNC); não trocar por
+  `linux-zen`/CachyOS.
+- **Steam/Gamescope (sessão “Steam e kernel para jogos”):** override em
+  `config/applications/steam.desktop` (linkado em
+  `~/.local/share/applications/steam.desktop`), com
+  `Exec=/usr/bin/gamescope -f -- /usr/bin/steam -gamepadui %U` e todas as
+  ações envolvidas no Gamescope; validar abertura pelo ícone com Steam fechado
+  e fazer logout/login para ativar o grupo `gamemode`. Na etapa 2, instalar
+  `steam` + `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
+  `lib32-gamemode` e grupo `gamemode`.
+- **LED RGB da placa-mãe (desktop):** ASUS TUF GAMING B550M-PLUS WIFI II,
+  controlador USB AURA `0b05:1939`; controle via `openrgb` (extra), testar
+  modo Off e persistir em serviço/autostart; alternativa BIOS Aura Off.
+- **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`, boot
+  systemd-boot + UKI, Secure Boot atualmente desligado; Omarchy x86 usa
+  initramfs busybox com hook `encrypt`, então TPM2 do `systemd-cryptenroll`
+  exigirá initramfs systemd + `sd-encrypt` (e provavelmente Secure Boot antes);
+  planejar com fallback de senha e testes de boot antes de aplicar.
+
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
