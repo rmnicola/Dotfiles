@@ -41,10 +41,10 @@ run_root() {
     sudo "$@"
   elif sudo -n true 2>/dev/null; then
     sudo "$@"
-  elif command -v pkexec >/dev/null 2>&1; then
+  elif [[ ${OMARCHY_SETUP_ALLOW_PKEXEC:-0} == 1 ]] && command -v pkexec >/dev/null 2>&1; then
     pkexec "$@"
   else
-    sudo "$@"
+    die "root privileges required for: $* (run in a terminal or set OMARCHY_SETUP_ALLOW_PKEXEC=1 after explicit approval)"
   fi
 }
 

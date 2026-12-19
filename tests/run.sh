@@ -160,6 +160,38 @@ test_remove_bash_dotfiles() {
   [[ -f "$BACKUP_DIR/.bashrc" && -f "$BACKUP_DIR/.bash_profile" && -f "$BACKUP_DIR/.bash_logout" && -f "$BACKUP_DIR/.bash_history" ]] || fail_test "bash backups missing"
 }
 
+test_cleanup_desktop_files() {
+  local tmp apps
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=0
+  apps="$HOME/.local/share/applications"
+  mkdir -p -- "$apps"
+  touch -- "$apps/ChatGPT.desktop" "$apps/Discord.desktop" "$apps/Basecamp.desktop" \
+    "$apps/HEY.desktop" "$apps/WhatsApp.desktop" "$apps/Game Vibes.desktop" \
+    "$apps/Activity Monitor.desktop" "$apps/Obsidian.desktop" "$apps/Herdr.desktop"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/cleanup.sh"
+
+  remove_cleanup_desktop_files >/dev/null
+  for f in ChatGPT.desktop Discord.desktop Basecamp.desktop HEY.desktop WhatsApp.desktop "Game Vibes.desktop"; do
+    [[ ! -e "$apps/$f" ]] || fail_test "cleanup launcher still present: $f"
+  done
+  for f in "Activity Monitor.desktop" Obsidian.desktop Herdr.desktop; do
+    [[ -e "$apps/$f" ]] || fail_test "kept launcher was removed: $f"
+  done
+
+  touch -- "$apps/Basecamp.desktop"
+  DRY_RUN=1 remove_cleanup_desktop_files >/dev/null
+  [[ -e "$apps/Basecamp.desktop" ]] || fail_test "dry-run removed launcher"
+  remove_cleanup_desktop_files >/dev/null
+  [[ ! -e "$apps/Basecamp.desktop" ]] || fail_test "second cleanup did not remove launcher"
+}
+
 test_zsh_syntax() {
   local f
   if ! command -v zsh >/dev/null 2>&1; then
@@ -178,6 +210,7 @@ run_test "dry-run does not create files" test_dry_run
 run_test "XDG home check" test_xdg_check
 run_test "managed zshenv block is idempotent" test_zshenv_block
 run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
+run_test "cleanup launchers removed selectively" test_cleanup_desktop_files
 run_test "zsh config syntax" test_zsh_syntax
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
