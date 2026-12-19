@@ -49,7 +49,7 @@ configure_zshenv() {
 remove_bash_dotfiles() {
   local file target
 
-  for file in .bashrc .bash_profile .bash_logout; do
+  for file in .bashrc .bash_profile .bash_logout .bash_history; do
     target="$HOME/$file"
     if [[ -e "$target" || -L "$target" ]]; then
       backup_entry "$target"
@@ -150,7 +150,7 @@ verify_zsh() {
     failed=1
   fi
 
-  for file in .bashrc .bash_profile .bash_logout; do
+  for file in .bashrc .bash_profile .bash_logout .bash_history; do
     if [[ -e "$HOME/$file" || -L "$HOME/$file" ]]; then
       warn "Bash user config still present: ~/$file"
       failed=1

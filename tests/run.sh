@@ -149,15 +149,15 @@ test_remove_bash_dotfiles() {
   export DRY_RUN=0
   export BACKUP_DIR="$XDG_STATE_HOME/dotfiles/backups/test"
   mkdir -p -- "$HOME"
-  touch -- "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout" "$HOME/.keepme"
+  touch -- "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout" "$HOME/.bash_history" "$HOME/.keepme"
 
   source "$REPO_ROOT/setup/lib.sh"
   source "$REPO_ROOT/setup/modules/zsh.sh"
 
   remove_bash_dotfiles >/dev/null
-  [[ ! -e "$HOME/.bashrc" && ! -e "$HOME/.bash_profile" && ! -e "$HOME/.bash_logout" ]] || fail_test "bash files still present"
+  [[ ! -e "$HOME/.bashrc" && ! -e "$HOME/.bash_profile" && ! -e "$HOME/.bash_logout" && ! -e "$HOME/.bash_history" ]] || fail_test "bash files still present"
   [[ -e "$HOME/.keepme" ]] || fail_test "unrelated dotfile touched"
-  [[ -f "$BACKUP_DIR/.bashrc" && -f "$BACKUP_DIR/.bash_profile" && -f "$BACKUP_DIR/.bash_logout" ]] || fail_test "bash backups missing"
+  [[ -f "$BACKUP_DIR/.bashrc" && -f "$BACKUP_DIR/.bash_profile" && -f "$BACKUP_DIR/.bash_logout" && -f "$BACKUP_DIR/.bash_history" ]] || fail_test "bash backups missing"
 }
 
 test_zsh_syntax() {
