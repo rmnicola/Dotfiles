@@ -1,0 +1,29 @@
+# Hidden entries allowed directly in $HOME.
+# Patterns are matched against the basename (shell glob syntax).
+# Everything else should live under .config, .local, or .cache.
+
+# Standard XDG base directories.
+.config
+.local
+.cache
+
+# Omarchy-managed canonical agent instructions and shared skills.
+.agents
+
+# Agent CLI homes preinstalled by Omarchy; kept for now as documented exceptions.
+.claude
+.claude.json
+.codex
+.gemini
+.hermes
+.pi
+
+# Browser / system legacy paths.
+.pki
+.ssh
+.steam
+.steampath
+.steampid
+
+# Compose shortcuts (Omarchy writes this; XCOMPOSEFILE test pending).
+.XCompose

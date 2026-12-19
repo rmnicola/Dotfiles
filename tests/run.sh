@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Automated tests for setup logic. Runs against temporary HOME directories.
+
+set -euo pipefail
+
+TEST_ROOT="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
+pass=0
+fail=0
+
+ok() { printf 'ok - %s\n' "$1"; ((pass += 1)); }
+not_ok() { printf 'not ok - %s\n' "$1" >&2; ((fail += 1)); }
+
+fail_test() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+run_test() {
+  local name="$1" fn="$2"
+  if ( set -euo pipefail; "$fn" ); then
+    ok "$name"
+  else
+    not_ok "$name"
+  fi
+}
+
+test_bash_syntax() {
+  local f
+  for f in "$TEST_ROOT/setup.sh" "$TEST_ROOT"/setup/lib.sh "$TEST_ROOT"/setup/modules/*.sh \
+    "$TEST_ROOT/setup/verify.sh" "$TEST_ROOT/tests/run.sh"; do
+    bash -n "$f" || fail_test "bash -n failed: $f"
+  done
+  sh -n "$TEST_ROOT/config/uwsm/env.d/20-user" || fail_test "sh -n failed: env file"
+}
+
+test_links_and_idempotency() {
+  local tmp backup
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export XDG_STATE_HOME="$HOME/.local/state"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=0
+  export RUN_ID=test
+  export BACKUP_DIR="$XDG_STATE_HOME/dotfiles/backups/$RUN_ID"
+  mkdir -p -- "$HOME"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/links.sh"
+
+  module_links >/dev/null
+  [[ -L "$HOME/.config/zsh" ]] || fail_test "zsh symlink missing"
+  [[ "$(readlink -- "$HOME/.config/zsh")" == "$REPO_ROOT/config/zsh" ]] || fail_test "zsh symlink wrong"
+  [[ -L "$HOME/.config/uwsm/env.d/20-user" ]] || fail_test "env symlink missing"
+  [[ "$(readlink -- "$HOME/.config/uwsm/env.d/20-user")" == "$REPO_ROOT/config/uwsm/env.d/20-user" ]] || fail_test "env symlink wrong"
+
+  module_links >/dev/null
+  [[ ! -d "$BACKUP_DIR" ]] || fail_test "second link run should not create backups"
+
+  rm -- "$HOME/.config/uwsm/env.d/20-user"
+  printf 'old env\n' >"$HOME/.config/uwsm/env.d/20-user"
+  module_links >/dev/null
+  [[ -L "$HOME/.config/uwsm/env.d/20-user" ]] || fail_test "collision was not re-linked"
+  backup="$BACKUP_DIR/.config/uwsm/env.d/20-user"
+  [[ -f "$backup" && "$(cat -- "$backup")" == "old env" ]] || fail_test "collision backup missing"
+}
+
+test_dry_run() {
+  local tmp
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export XDG_STATE_HOME="$HOME/.local/state"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=1
+  export BACKUP_DIR="$XDG_STATE_HOME/dotfiles/backups/dry"
+  mkdir -p -- "$HOME"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/links.sh"
+
+  module_links >/dev/null
+  [[ ! -e "$HOME/.config" ]] || fail_test "dry-run created links"
+}
+
+test_xdg_check() {
+  local tmp
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export REPO_ROOT="$TEST_ROOT"
+  mkdir -p -- "$HOME/.config" "$HOME/.local" "$HOME/.cache" "$HOME/.agents"
+  touch -- "$HOME/.claude.json" "$HOME/.unexpected"
+  cat >"$tmp/exceptions" <<'EOF'
+.config
+.local
+.cache
+.agents
+.claude.json
+EOF
+  export XDG_EXCEPTIONS_FILE="$tmp/exceptions"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/verify.sh"
+
+  if verify_xdg >/dev/null 2>&1; then
+    fail_test "verify_xdg should have failed on .unexpected"
+  fi
+  rm -- "$HOME/.unexpected"
+  verify_xdg >/dev/null
+}
+
+test_zshenv_block() {
+  local tmp file count
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export REPO_ROOT="$TEST_ROOT"
+  export OMARCHY_SETUP_ETC_ROOT="$tmp/root"
+  export DRY_RUN=0
+  mkdir -p -- "$OMARCHY_SETUP_ETC_ROOT/etc/zsh" "$HOME"
+  printf 'preexisting line\n' >"$OMARCHY_SETUP_ETC_ROOT/etc/zsh/zshenv"
+  file="$OMARCHY_SETUP_ETC_ROOT/etc/zsh/zshenv"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/zsh.sh"
+
+  configure_zshenv >/dev/null
+  grep -q '^preexisting line$' "$file" || fail_test "existing zshenv content lost"
+  grep -q 'export ZDOTDIR=' "$file" || fail_test "ZDOTDIR line missing"
+
+  configure_zshenv >/dev/null
+  count=$(grep -c '>>> dotfiles zsh >>>' "$file")
+  [[ "$count" == 1 ]] || fail_test "managed block duplicated ($count)"
+}
+
+test_remove_bash_dotfiles() {
+  local tmp
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export XDG_STATE_HOME="$HOME/.local/state"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=0
+  export BACKUP_DIR="$XDG_STATE_HOME/dotfiles/backups/test"
+  mkdir -p -- "$HOME"
+  touch -- "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_logout" "$HOME/.keepme"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/zsh.sh"
+
+  remove_bash_dotfiles >/dev/null
+  [[ ! -e "$HOME/.bashrc" && ! -e "$HOME/.bash_profile" && ! -e "$HOME/.bash_logout" ]] || fail_test "bash files still present"
+  [[ -e "$HOME/.keepme" ]] || fail_test "unrelated dotfile touched"
+  [[ -f "$BACKUP_DIR/.bashrc" && -f "$BACKUP_DIR/.bash_profile" && -f "$BACKUP_DIR/.bash_logout" ]] || fail_test "bash backups missing"
+}
+
+test_zsh_syntax() {
+  local f
+  if ! command -v zsh >/dev/null 2>&1; then
+    echo "skip: zsh not installed" >&2
+    return 0
+  fi
+  for f in "$TEST_ROOT"/config/zsh/.zshenv "$TEST_ROOT"/config/zsh/.zshrc "$TEST_ROOT"/config/zsh/*.zsh; do
+    [[ -f "$f" ]] || continue
+    zsh -n "$f" || fail_test "zsh -n failed: $f"
+  done
+}
+
+run_test "bash/sh syntax" test_bash_syntax
+run_test "links module + idempotency + backup" test_links_and_idempotency
+run_test "dry-run does not create files" test_dry_run
+run_test "XDG home check" test_xdg_check
+run_test "managed zshenv block is idempotent" test_zshenv_block
+run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
+run_test "zsh config syntax" test_zsh_syntax
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+[[ "$fail" == 0 ]]

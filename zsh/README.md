@@ -1,2 +1,0 @@
-# dotzsh
-My zsh config
