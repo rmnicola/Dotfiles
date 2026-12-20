@@ -96,6 +96,15 @@ def wait_output_state(output, want_active, timeout):
     return output_state(output)[1] == want_active
 
 
+def ensure_disabled(output):
+    set_output_disabled(output, True)
+    if wait_output_state(output, False, 5):
+        return
+    set_output_disabled(output, True)  # one retry before giving up
+    if not wait_output_state(output, False, 5):
+        fail(f"saida ({output}) nao desativou")
+
+
 def set_output_disabled(output, disabled):
     expr = f'hl.monitor({{ output = "{output}", disabled = {str(disabled).lower()} }})'
     hyprctl("eval", expr)
@@ -152,18 +161,17 @@ def migrate_workspaces(frm, to, active_from):
     target_base = 10 if source_base == 0 else 0
     target_active = target_base + slot_of(active_from)
 
-    occupied = []
+    parked = []
     dest = sorted(
         (w.get("id"), w.get("windows", 0)) for w in workspaces()
         if w.get("monitor") == to and isinstance(w.get("id"), int) and w["id"] > 0)
     for wid, wins in dest:
         if base_of(wid) == target_base:
+            temp = 1000 + slot_of(wid)
             if wins > 0:
-                occupied.append(wid)
-            else:
-                temp = 1000 + slot_of(wid)
-                if wid != temp:
-                    change_workspace_id(wid, temp)
+                parked.append((slot_of(wid), temp))
+            if wid != temp:
+                change_workspace_id(wid, temp)
 
     source = sorted({w["id"] for w in workspaces()
                      if w.get("monitor") == frm and isinstance(w.get("id"), int) and w["id"] > 0})
@@ -172,11 +180,25 @@ def migrate_workspaces(frm, to, active_from):
 
     for old in source:
         target = target_base + slot_of(old)
-        if target in occupied:
-            continue
         move_workspace_to_monitor(old, to)
         if old != target:
             change_workspace_id(old, target)
+
+    # Restore dest workspaces that held windows: back to their slot if free,
+    # else to the first free slot in the block (never dropped).
+    used = {slot_of(w["id"]) for w in workspaces()
+            if w.get("monitor") == to and isinstance(w.get("id"), int)
+            and base_of(w["id"]) == target_base and w["id"] < 1000}
+    for slot, temp in parked:
+        if slot not in used:
+            dest_id = target_base + slot
+        else:
+            free = next((x for x in range(1, 11) if x not in used), None)
+            if free is None:
+                continue  # block full: stays at its temp id, not lost
+            dest_id = target_base + free
+        change_workspace_id(temp, dest_id)
+        used.add(slot_of(dest_id))
 
     hyprctl("dispatch", f'hl.dsp.focus({{ monitor = "{to}" }})')
     hyprctl("dispatch", f'hl.dsp.focus({{ workspace = "{target_active}" }})')
@@ -447,9 +469,7 @@ def switch_to_tv(cfg):
         time.sleep(0.25)  # let Omarchy's monitor.added reconcile settle
     target = migrate_workspaces(monitor_output, tv_output, active)
     time.sleep(0.08)
-    set_output_disabled(monitor_output, True)
-    if not wait_output_state(monitor_output, False, 5):
-        fail(f"monitor ({monitor_output}) nao desativou em 5s")
+    ensure_disabled(monitor_output)
     time.sleep(0.12)
     print(f"display agora so na TV ({tv_output}, workspace {target}); monitor {monitor_output} desativado")
 
@@ -464,9 +484,7 @@ def switch_to_monitor(cfg):
     time.sleep(0.25)
     target = migrate_workspaces(tv_output, monitor_output, active_tv)
     time.sleep(0.08)
-    set_output_disabled(tv_output, True)
-    if not wait_output_state(tv_output, False, 5):
-        fail(f"TV ({tv_output}) nao desativou em 5s")
+    ensure_disabled(tv_output)
     time.sleep(0.12)
     print(f"display agora so no monitor ({monitor_output}, workspace {target}); "
           f"TV {tv_output} em standby (continua ligada)")
