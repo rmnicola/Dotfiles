@@ -1,0 +1,556 @@
+#!/usr/bin/env python3
+"""TV/display switching for the LG TV, driven by controller chords.
+
+This lives outside the rn-pad daemon on purpose (separation of concerns):
+rn-pad only maps buttons to commands; everything TV/display related —
+output switching, workspace migration, Wake-on-LAN and the WebOS SSAP
+power protocol — lives here. Display modes/scales/bit depths are NOT set
+here either: enabling an output with only disabled=false lets Hyprland's
+own config (monitors.lua + Omarchy panel settings) decide.
+
+Config: ~/.config/rn-pad-tv/config.json  {host, mac, broadcast?, port?}
+Pairing key: ~/.local/state/rn-pad/lg-tv-client-key (legacy path shared
+with the old in-daemon implementation, so existing pairings keep working).
+"""
+
+import base64
+import fcntl
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+CONFIG_PATH = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rn-pad-tv" / "config.json"
+KEY_PATH = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "rn-pad" / "lg-tv-client-key"
+LOCK_PATH = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "rn-pad-tv.lock"
+
+
+def fail(msg):
+    print(f"rn-pad-tv: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def load_config():
+    try:
+        cfg = json.loads(CONFIG_PATH.read_text())
+    except FileNotFoundError:
+        fail(f"config nao encontrado em {CONFIG_PATH}; crie com host/mac da TV")
+    except Exception as e:
+        fail(f"erro lendo {CONFIG_PATH}: {e}")
+    if not cfg.get("host") or not cfg.get("mac"):
+        fail(f"config {CONFIG_PATH} precisa de 'host' e 'mac'")
+    cfg.setdefault("broadcast", "255.255.255.255")
+    cfg.setdefault("port", 3000)
+    return cfg
+
+
+# --------------------------------------------------------------------------
+# hyprctl helpers
+# --------------------------------------------------------------------------
+
+def hyprctl(*args):
+    out = subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        fail(f"hyprctl {' '.join(args)} falhou: {out.stderr.strip()}")
+    return out.stdout
+
+
+def monitors(all_=True):
+    args = ["monitors", "all", "-j"] if all_ else ["monitors", "-j"]
+    return json.loads(hyprctl(*args))
+
+
+def resolve_outputs():
+    all_m = monitors(True)
+    tv_output = next(
+        (m["name"] for m in all_m if "lg tv" in (m.get("description") or "").lower()), None)
+    if not tv_output:
+        fail("nao encontrei a saida da TV no Hyprland (descricao 'LG TV')")
+    monitor_output = next(
+        (m["name"] for m in all_m
+         if m.get("name") and m["name"] not in ("FALLBACK", tv_output)
+         and "lg tv" not in (m.get("description") or "").lower()), None)
+    if not monitor_output:
+        fail("nao encontrei a saida do monitor no Hyprland")
+    return monitor_output, tv_output
+
+
+def output_state(output):
+    for m in monitors(True):
+        if m.get("name") == output:
+            return True, not m.get("disabled", False)
+    return False, False
+
+
+def wait_output_state(output, want_active, timeout):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        _, active = output_state(output)
+        if active == want_active:
+            return True
+        time.sleep(0.25)
+    return output_state(output)[1] == want_active
+
+
+def set_output_disabled(output, disabled):
+    expr = f'hl.monitor({{ output = "{output}", disabled = {str(disabled).lower()} }})'
+    hyprctl("eval", expr)
+
+
+def enable_output(cfg, output):
+    present, active = output_state(output)
+    if not present:
+        fail(f"saida ({output}) nao aparece no Hyprland")
+    if not active:
+        # Resolution/scale come from Hyprland's own config (monitors.lua +
+        # panel settings). Bit depth is re-asserted here because the panel
+        # reapply drops it back to 8-bit on enable/reload.
+        extra = ""
+        if cfg.get("bitdepth"):
+            extra = f', bitdepth = {int(cfg["bitdepth"])}, cm = "{cfg.get("cm", "srgb")}"'
+        expr = f'hl.monitor({{ output = "{output}", disabled = false{extra} }})'
+        hyprctl("eval", expr)
+        if not wait_output_state(output, True, 5):
+            fail(f"saida ({output}) nao ativou em 5s")
+
+
+def workspaces():
+    return json.loads(hyprctl("-j", "workspaces"))
+
+
+def active_workspace_on(output):
+    for m in monitors(True):
+        if m.get("name") == output:
+            wid = (m.get("activeWorkspace") or {}).get("id")
+            if isinstance(wid, int) and wid > 0:
+                return wid
+    return None
+
+
+def move_workspace_to_monitor(wid, monitor):
+    hyprctl("dispatch", f'hl.dsp.workspace.move({{ workspace = "{wid}", monitor = "{monitor}" }})')
+
+
+def change_workspace_id(old, new):
+    hyprctl("dispatch", f'hl.dsp.workspace.change_id({{ workspace = "{old}", id = {new} }})')
+
+
+def migrate_workspaces(frm, to, active_from):
+    """Move every workspace of `frm` to `to`, preserving its slot in the
+    Omarchy block of ten (1->11, 2->12, ... and back)."""
+    def slot_of(i):
+        return (i - 1) % 10 + 1
+
+    def base_of(i):
+        return (i - 1) // 10 * 10
+
+    source_base = base_of(active_from)
+    target_base = 10 if source_base == 0 else 0
+    target_active = target_base + slot_of(active_from)
+
+    occupied = []
+    dest = sorted(
+        (w.get("id"), w.get("windows", 0)) for w in workspaces()
+        if w.get("monitor") == to and isinstance(w.get("id"), int) and w["id"] > 0)
+    for wid, wins in dest:
+        if base_of(wid) == target_base:
+            if wins > 0:
+                occupied.append(wid)
+            else:
+                temp = 1000 + slot_of(wid)
+                if wid != temp:
+                    change_workspace_id(wid, temp)
+
+    source = sorted({w["id"] for w in workspaces()
+                     if w.get("monitor") == frm and isinstance(w.get("id"), int) and w["id"] > 0})
+    if active_from not in source:
+        source.append(active_from)
+
+    for old in source:
+        target = target_base + slot_of(old)
+        if target in occupied:
+            continue
+        move_workspace_to_monitor(old, to)
+        if old != target:
+            change_workspace_id(old, target)
+
+    hyprctl("dispatch", f'hl.dsp.focus({{ monitor = "{to}" }})')
+    hyprctl("dispatch", f'hl.dsp.focus({{ workspace = "{target_active}" }})')
+    return target_active
+
+
+# --------------------------------------------------------------------------
+# network: reachability probe + Wake-on-LAN
+# --------------------------------------------------------------------------
+
+def tv_reachable(cfg):
+    """Cap the whole probe at ~1.1s (mDNS for a powered-off TV may block)."""
+    result = {}
+
+    def probe():
+        ok = False
+        try:
+            infos = socket.getaddrinfo(cfg["host"], cfg["port"], type=socket.SOCK_STREAM)
+            infos.sort(key=lambda i: 0 if i[0] == socket.AF_INET else 1)  # IPv4 first
+            for family, _type, _proto, _canon, sockaddr in infos:
+                try:
+                    with socket.socket(family, socket.SOCK_STREAM) as sock:
+                        sock.settimeout(0.5)
+                        sock.connect(sockaddr)
+                        ok = True
+                        break
+                except OSError:
+                    continue
+        except Exception:
+            ok = False
+        result["ok"] = ok
+
+    t = threading.Thread(target=probe, daemon=True)
+    t.start()
+    t.join(1.1)
+    return result.get("ok", False)
+
+
+def wake_on_lan(cfg):
+    hexmac = "".join(c for c in cfg["mac"] if c in "0123456789abcdefABCDEF")
+    if len(hexmac) != 12:
+        fail(f"MAC invalido no config: {cfg['mac']}")
+    mac_bytes = bytes(int(hexmac[i:i + 2], 16) for i in range(0, 12, 2))
+    packet = b"\xff" * 6 + mac_bytes * 16
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    for port in (9, 7):
+        for _ in range(2):
+            sock.sendto(packet, (cfg["broadcast"], port))
+    sock.close()
+
+
+# --------------------------------------------------------------------------
+# minimal WebSocket client for WebOS SSAP (stdlib only)
+# --------------------------------------------------------------------------
+
+class WS:
+    def __init__(self, host, port, timeout=10):
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        infos.sort(key=lambda i: 0 if i[0] == socket.AF_INET else 1)
+        last = None
+        self.sock = None
+        for family, _type, _proto, _canon, sockaddr in infos:
+            try:
+                sock = socket.socket(family, socket.SOCK_STREAM)
+                sock.settimeout(min(timeout, 10))
+                sock.connect(sockaddr)
+                self.sock = sock
+                break
+            except OSError as e:
+                last = e
+        if self.sock is None:
+            raise RuntimeError(f"conectando ao websocket da TV em {host}:{port}: {last}")
+        self.sock.settimeout(timeout)
+        self._handshake(host, port)
+        self._buf = b""
+
+    def _handshake(self, host, port):
+        key = base64.b64encode(os.urandom(16)).decode()
+        req = (
+            f"GET / HTTP/1.1\r\nHost: {host}:{port}\r\n"
+            "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(req.encode())
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise RuntimeError("TV fechou a conexao durante o handshake")
+            data += chunk
+        if b"101" not in data.split(b"\r\n", 1)[0]:
+            raise RuntimeError(f"handshake recusado pela TV: {data[:120]!r}")
+
+    def send_text(self, text):
+        payload = text.encode()
+        mask = os.urandom(4)
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        n = len(payload)
+        if n < 126:
+            header = bytes([0x81, 0x80 | n])
+        elif n < 65536:
+            header = bytes([0x81, 0x80 | 126]) + n.to_bytes(2, "big")
+        else:
+            header = bytes([0x81, 0x80 | 127]) + n.to_bytes(8, "big")
+        self.sock.sendall(header + mask + masked)
+
+    def _read_exact(self, n):
+        while len(self._buf) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise RuntimeError("TV fechou o websocket")
+            self._buf += chunk
+        out, self._buf = self._buf[:n], self._buf[n:]
+        return out
+
+    def recv_text(self):
+        fragments = []
+        while True:
+            h = self._read_exact(2)
+            fin = h[0] & 0x80
+            opcode = h[0] & 0x0F
+            masked = h[1] & 0x80
+            length = h[1] & 0x7F
+            if length == 126:
+                length = int.from_bytes(self._read_exact(2), "big")
+            elif length == 127:
+                length = int.from_bytes(self._read_exact(8), "big")
+            mask = self._read_exact(4) if masked else None
+            payload = self._read_exact(length)
+            if mask:
+                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+            if opcode == 9:  # ping -> pong
+                self._send_frame(0xA, payload)
+                continue
+            if opcode == 10:
+                continue
+            if opcode == 8:
+                raise RuntimeError("TV fechou o websocket SSAP")
+            if opcode in (1, 2):
+                fragments.append(payload)
+                if fin:
+                    return b"".join(fragments).decode()
+            elif opcode == 0 and fin:
+                return b"".join(fragments).decode()
+
+    def _send_frame(self, opcode, payload):
+        mask = os.urandom(4)
+        masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        n = len(payload)
+        if n < 126:
+            header = bytes([0x80 | opcode, 0x80 | n])
+        elif n < 65536:
+            header = bytes([0x80 | opcode, 0x80 | 126]) + n.to_bytes(2, "big")
+        else:
+            header = bytes([0x80 | opcode, 0x80 | 127]) + n.to_bytes(8, "big")
+        self.sock.sendall(header + mask + masked)
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+PERMISSIONS = [
+    "CONTROL_POWER", "CONTROL_DISPLAY", "CONTROL_AUDIO", "CONTROL_INPUT_TV",
+    "READ_TV_CURRENT_CHANNEL", "READ_POWER_STATE", "READ_CURRENT_CHANNEL",
+    "TEST_SECURE", "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_RECORDING",
+    "CONTROL_INPUT_MEDIA_PLAYBACK", "READ_INSTALLED_APPS", "LAUNCH",
+    "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_INPUT_TEXT",
+    "CONTROL_MOUSE_AND_KEYBOARD", "READ_UPDATE_INFO",
+]
+
+
+def register_payload(client_key):
+    payload = {
+        "forcePairing": False,
+        "pairingType": "PROMPT",
+        "manifest": {"manifestVersion": 1, "permissions": PERMISSIONS},
+    }
+    if client_key:
+        payload["client-key"] = client_key
+    return {"id": "register_0", "type": "register", "payload": payload}
+
+
+def load_key():
+    try:
+        return KEY_PATH.read_text().strip() or None
+    except OSError:
+        return None
+
+
+def save_key(key):
+    KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    KEY_PATH.write_text(key + "\n")
+    try:
+        os.chmod(KEY_PATH, 0o600)
+    except OSError:
+        pass
+
+
+def ssap_register(ws, client_key, prompt):
+    ws.send_text(json.dumps(register_payload(client_key)))
+    while True:
+        msg = json.loads(ws.recv_text())
+        mtype = msg.get("type")
+        if mtype == "registered":
+            key = (msg.get("payload") or {}).get("client-key") or client_key
+            if not key:
+                fail("TV registrou mas nao retornou client-key")
+            return key
+        if mtype == "error":
+            fail(f"TV rejeitou o registro SSAP: {msg.get('error', 'erro desconhecido')}")
+        if mtype == "response" and prompt:
+            if (msg.get("payload") or {}).get("pairingType") == "PROMPT":
+                print("Aceite o prompt de pareamento na tela da TV...", file=sys.stderr)
+
+
+def ssap_pair(cfg):
+    existing = load_key()
+    ws = WS(cfg["host"], cfg["port"], timeout=60)
+    try:
+        print("Pareamento enviado; aceite o prompt na TV (aguardando ate 60s)...", file=sys.stderr)
+        key = ssap_register(ws, existing, prompt=True)
+    finally:
+        ws.close()
+    save_key(key)
+    return key
+
+
+def ssap_turn_off(cfg):
+    key = load_key()
+    if not key:
+        fail(f"TV ligada mas sem client-key em {KEY_PATH}; rode `rn-pad-tv pair`")
+    ws = WS(cfg["host"], cfg["port"], timeout=10)
+    try:
+        registered = ssap_register(ws, key, prompt=False)
+        if registered != key:
+            save_key(registered)
+        ws.send_text(json.dumps({
+            "type": "request", "id": "cmd_1", "uri": "ssap://system/turnOff"}))
+        # The TV often drops the connection without replying to turnOff.
+    except (RuntimeError, socket.timeout, OSError):
+        pass
+    finally:
+        ws.close()
+
+
+# --------------------------------------------------------------------------
+# display switching (modes come from Hyprland's own config, never set here)
+# --------------------------------------------------------------------------
+
+def switch_to_tv(cfg):
+    monitor_output, tv_output = resolve_outputs()
+    if not tv_reachable(cfg):
+        fail(f"TV ({cfg['host']}) nao esta ligada (sem resposta em "
+             f"{cfg['host']}:{cfg['port']}); ligue a TV antes de trocar")
+    present, _ = output_state(tv_output)
+    if not present:
+        fail(f"saida da TV ({tv_output}) nao disponivel no Hyprland; verifique HDMI/entrada")
+    active = active_workspace_on(monitor_output)
+    if active is None:
+        fail("nao consegui descobrir a workspace ativa do monitor")
+    _, tv_active = output_state(tv_output)
+    if not tv_active:
+        enable_output(cfg, tv_output)
+        time.sleep(0.25)  # let Omarchy's monitor.added reconcile settle
+    target = migrate_workspaces(monitor_output, tv_output, active)
+    time.sleep(0.08)
+    set_output_disabled(monitor_output, True)
+    if not wait_output_state(monitor_output, False, 5):
+        fail(f"monitor ({monitor_output}) nao desativou em 5s")
+    time.sleep(0.12)
+    print(f"display agora so na TV ({tv_output}, workspace {target}); monitor {monitor_output} desativado")
+
+
+def switch_to_monitor(cfg):
+    monitor_output, tv_output = resolve_outputs()
+    present, _ = output_state(monitor_output)
+    if not present:
+        fail(f"monitor ({monitor_output}) nao esta ligado/disponivel; mantive a TV ligada")
+    active_tv = active_workspace_on(tv_output) or 11
+    enable_output(cfg, monitor_output)
+    time.sleep(0.25)
+    target = migrate_workspaces(tv_output, monitor_output, active_tv)
+    time.sleep(0.08)
+    set_output_disabled(tv_output, True)
+    if not wait_output_state(tv_output, False, 5):
+        fail(f"TV ({tv_output}) nao desativou em 5s")
+    time.sleep(0.12)
+    print(f"display agora so no monitor ({monitor_output}, workspace {target}); "
+          f"TV {tv_output} em standby (continua ligada)")
+
+
+def tv_available(cfg):
+    if not tv_reachable(cfg):
+        return False
+    try:
+        _, tv_output = resolve_outputs()
+    except SystemExit:
+        return False
+    return output_state(tv_output)[0]
+
+
+def smart_toggle(cfg):
+    monitor_output, tv_output = resolve_outputs()
+    _, monitor_active = output_state(monitor_output)
+    _, tv_active = output_state(tv_output)
+    if tv_active and not monitor_active:
+        switch_to_monitor(cfg)
+        return
+    if not tv_available(cfg):
+        wake_on_lan(cfg)
+        # TV takes ~10-12s to boot webOS and expose HDMI/SSAP; wait the
+        # requested 10s, then poll a conservative grace window.
+        time.sleep(10)
+        deadline = time.time() + 15
+        while not tv_available(cfg) and time.time() < deadline:
+            time.sleep(0.5)
+    switch_to_tv(cfg)
+
+
+def power_off(cfg):
+    if not tv_reachable(cfg):
+        print(f"TV ({cfg['host']}) ja esta desligada")
+        return
+    ssap_turn_off(cfg)
+    print(f"TV ({cfg['host']}) desligada via SSAP")
+
+
+def power_toggle(cfg):
+    if tv_reachable(cfg):
+        power_off(cfg)
+    else:
+        wake_on_lan(cfg)
+        print(f"Wake-on-LAN enviado para TV {cfg['host']} ({cfg['mac']})")
+
+
+def main(argv):
+    if len(argv) != 2 or argv[1] not in (
+            "toggle", "tv", "monitor", "on", "off", "power", "pair"):
+        print(__doc__.splitlines()[0], file=sys.stderr)
+        print("uso: rn-pad-tv <toggle|tv|monitor|on|off|power|pair>", file=sys.stderr)
+        return 2
+    cfg = load_config()
+    lock = LOCK_PATH.open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("rn-pad-tv: outra operacao em andamento; ignorando", file=sys.stderr)
+        return 0
+    cmd = argv[1]
+    try:
+        if cmd == "toggle":
+            smart_toggle(cfg)
+        elif cmd == "tv":
+            switch_to_tv(cfg)
+        elif cmd == "monitor":
+            switch_to_monitor(cfg)
+        elif cmd == "on":
+            wake_on_lan(cfg)
+            print(f"Wake-on-LAN enviado para TV {cfg['host']} ({cfg['mac']})")
+        elif cmd == "off":
+            power_off(cfg)
+        elif cmd == "power":
+            power_toggle(cfg)
+        elif cmd == "pair":
+            key = ssap_pair(cfg)
+            print(f"pareado com {cfg['host']}; client-key salvo em {KEY_PATH}")
+    finally:
+        lock.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
