@@ -11,4 +11,5 @@ agents/skills/rn-setup      .hermes/skills/rn-setup
 applications/steam.desktop  .local/share/applications/steam.desktop
 omarchy/shell.json          .config/omarchy/shell.json
 omarchy/plugins/rnicola.idle .config/omarchy/plugins/rnicola.idle
+omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 local/bin/omarchy-idle-blank .local/bin/omarchy-idle-blank
