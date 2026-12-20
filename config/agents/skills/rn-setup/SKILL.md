@@ -231,6 +231,31 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   Troca de hooks perde `omarchy-splash` (usa Plymouth) e possivelmente os hooks
   busybox `omarchy-snapshot-overlay`/`omarchy-restore` — validar antes.
 
+- **Descanso de tela OLED (desktop, 2026-12-20):** com 2 monitores OLED, após
+  **15 min (900 s)** de inatividade as telas desligam via **DPMS** (tela preta
+  de verdade, sem screensaver animado) e **sem lock/senha** (`idle.lock: 0`);
+  qualquer tecla/mouse religa e volta a trabalhar. O idle do Omarchy não
+  suspende o PC; o toggle **Stay Awake** (`Super+Ctrl+I` / ícone da caneca)
+  desliga todo o idle e deve ficar desligado. Implementação reproduzível no
+  Dotfiles:
+  - `config/omarchy/shell.json` → `~/.config/omarchy/shell.json` com
+    `idle.screensaver: 900`, `idle.lock: 0`.
+  - Clone do serviço `omarchy.idle` em `config/omarchy/plugins/rnicola.idle`
+    (→ `~/.config/omarchy/plugins/rnicola.idle`); `Service.qml` chama
+    `~/.local/bin/omarchy-idle-blank` no lugar de `omarchy-launch-screensaver`.
+  - `config/local/bin/omarchy-idle-blank` → `~/.local/bin/omarchy-idle-blank`:
+    respeita `omarchy toggle screensaver`, roda `omarchy-brightness-display off`
+    e fica vivo com `argv[0]` `/usr/lib/omarchy-screensaver/omarchy-screensaver`
+    para o `pkill` do serviço de idle encerrar no retorno; `omarchy-system-wake`
+    + `key_press_enables_dpms`/`mouse_move_enables_dpms` religam o DPMS.
+  - Inibidores preservados: D-Bus `org.freedesktop.ScreenSaver` (navegadores/
+    players; YouTube tocando inibe, música de fundo não) e
+    `idle_inhibit = "fullscreen"` do Hyprland (jogos fullscreen).
+  - Testado: helper desliga DPMS (`false`), o processo mimic é morto pelo
+    `pkill` e `omarchy-system-wake` religa (`true`); serviço `rnicola.idle`
+    ativo com `enabled: true`, `stayAwake: false`, `screensaver: 900`,
+    `lock: 0`. **Pendente:** validar o ciclo completo de 15 min sem input e o
+    `idle_inhibit` de jogos via Steam/gamescope (janela gamescope fullscreen).
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
@@ -292,6 +317,10 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   cleanup, após autorização do usuário.
 - O módulo `cleanup` é o primeiro na ordem padrão do `setup.sh`:
   `cleanup`, `links`, `zsh`, `verify`.
+- Idle OLED (15 min, DPMS off, sem lock) aplicado via `./setup.sh --only links`:
+  `shell.json`, plugin `rnicola.idle` e helper `omarchy-idle-blank` linkados
+  no sistema; `omarchy toggle idle allow-idle` aplicado (Stay Awake desligado).
+  O clone do plugin vive no próprio Dotfiles, sem instalação extra.
 
 ## Notas técnicas úteis
 
