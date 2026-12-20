@@ -20,6 +20,7 @@ base can be promoted to `main` cleanly.
 ```text
 config/            # user configs linked into ~/.config (or XDG state/cache)
 setup/             # installer helpers and modules
+scripts/           # one-off machine prep scripts (e.g. format Steam drive)
 tests/             # automated tests for setup logic
 links.manifest     # explicit mapping: config/<source> -> $HOME/<target>
 xdg-exceptions.txt # dot entries allowed directly in $HOME

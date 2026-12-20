@@ -188,6 +188,14 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   e fazer logout/login para ativar o grupo `gamemode`. Na etapa 2, instalar
   `steam` + `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
   `lib32-gamemode` e grupo `gamemode`.
+- **Drive de jogos Steam (desktop):** segundo NVMe `/dev/nvme0n1`
+  (WD Green SN350 1TB) formatado em GPT + ext4 (label `Steam`, UUID
+  `a30340d3-8b8f-4b2c-95e9-152d1d1330f9`), montado em `/mnt/steam` via
+  `/etc/fstab` (`rw,noatime,nofail`) e registrado como biblioteca Steam em
+  `/mnt/steam/SteamLibrary` (validado abrindo/fechando o Steam em modo
+  silencioso). Disco de boot continua sendo `/dev/nvme1n1` (WD_BLACK SN770).
+  Formatação reproduzível no script destrutivo
+  `scripts/format-steam-drive.sh` (apaga o disco inteiro; rodar com root).
 - **LED RGB da placa-mãe (desktop):** ASUS TUF GAMING B550M-PLUS WIFI II,
   controlador USB AURA `0b05:1939`; controle via `openrgb` (extra). Testado
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
