@@ -306,6 +306,7 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `links.manifest`, `xdg-exceptions.txt`.
 - Módulo `links`: symlinks `~/.config/zsh` e `~/.config/uwsm/env.d/20-user`
   já aplicados no sistema (via `./setup.sh --only links`).
+- **RN-pad no ar (2026-12-20):** repo público `rmnicola/rn-pad` (código, `config.example.json` sanitizado — MAC placeholder, sem segredos) + release `v0.1.0` com binário `rn-pad-linux-x86_64` + sha256 (`scripts/release.sh` republica). Serviço systemd do usuário roda `~/.local/bin/rn-pad`. Encodado nos Dotfiles: `config/rn-pad/` (config com MAC placeholder — preencher o MAC real da TV na máquina), `config/local/bin/rn-pad-steam{,-audio}`, `config/systemd/user/rn-pad.service`, `config/hypr/{monitors,looknfeel}.lua` (10-bit SDR, regra da layer do OSK; monitor por porta `DP-1`, sem serial) e `config/foot/foot.ini` (alpha 0.85 p/ blur do terminal). Falta o módulo de setup que baixa o binário do release (etapa `apps` do rn-setup).
 - Módulo `zsh`:
   - Pacotes já instalados no sistema via pkexec (com autorização): `zsh`,
     `zsh-syntax-highlighting`, `zsh-completions`.
