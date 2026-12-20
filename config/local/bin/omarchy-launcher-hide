@@ -1,0 +1,62 @@
+#!/bin/bash
+# Hide or unhide applications in the Omarchy app launcher grid.
+# The list lives in ~/.config/omarchy/launcher.hides, one desktop id per line.
+#
+# Usage:
+#   omarchy-launcher-hide <desktop-id>...
+#   omarchy-launcher-hide --unhide <desktop-id>...
+
+set -euo pipefail
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+file="$config_home/omarchy/launcher.hides"
+mode="hide"
+
+if [[ ${1:-} == "--unhide" ]]; then
+  mode="unhide"
+  shift
+fi
+
+if (( $# == 0 )); then
+  echo "usage: omarchy-launcher-hide [--unhide] <desktop-id>..." >&2
+  exit 2
+fi
+
+ids=()
+for id in "$@"; do
+  id=${id##*/}
+  id=${id%.desktop}
+  if [[ -z $id || $id == *$'\n'* ]]; then
+    echo "invalid desktop id: $id" >&2
+    exit 1
+  fi
+  ids+=("$id")
+done
+
+mkdir -p -- "$(dirname -- "$file")"
+[[ -e $file ]] || : >"$file"
+
+if [[ $mode == hide ]]; then
+  for id in "${ids[@]}"; do
+    grep -Fxq -- "$id" "$file" || printf '%s\n' "$id" >>"$file"
+  done
+  exit 0
+fi
+
+tmp=$(mktemp)
+trap 'rm -f -- "$tmp"' EXIT
+{
+  while IFS= read -r line || [[ -n $line ]]; do
+    key=${line%.desktop}
+    skip=0
+    for id in "${ids[@]}"; do
+      if [[ $key == "$id" ]]; then
+        skip=1
+        break
+      fi
+    done
+    (( skip )) || printf '%s\n' "$line"
+  done <"$file"
+} >"$tmp"
+# Write in place so a symlinked dotfile stays a symlink.
+cat -- "$tmp" >"$file"
