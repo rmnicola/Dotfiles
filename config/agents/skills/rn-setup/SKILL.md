@@ -193,13 +193,17 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
   de apps da etapa 2**. Persistência após boot/suspensão fica para depois
   (serviço/autostart ou BIOS Aura Off).
-- **Mouse ATK/VXE (desktop):** receptor `373b:10c9 Compx NK mouse NANO dongle`
-  (linha ATK/VXE NearLink; compatível com VXE R1 NK 1K). Software escolhido:
+- **Mouse VXE V3 (desktop):** receptor `373b:10c9 Compx NK mouse NANO dongle`;
+  `atkctl status` identifica **VXE V3**, sensor PAW3311, fw 1.23, bateria 100%.
   **ATK Control** (AUR `atk-control` v0.9.22, GUI `atk-control` + CLI
-  `atkctl`), pacote já instalado com regra udev `/usr/lib/udev/rules.d/71-atk-control.rules`
-  (uaccess para `373b`/`3554`). Também existe o ATK HUB oficial via WebHID
-  (`https://hub.atkgear.com/`) para firmware/recursos extras. Entra na lista
-  de apps da etapa 3.
+  `atkctl`) instalado com regra udev `/usr/lib/udev/rules.d/71-atk-control.rules`
+  (uaccess para `373b`/`3554`), e entrou na lista de apps da etapa 3. Porém
+  nesta versão o VXE V3 está **read-only** (`supports_button_remap: false`):
+  não remapeia botões. Para configuração/remap do VXE V3 tentar o **ATK HUB
+  oficial via WebHID** (`https://hub.atkgear.com/`) no Chrome — a regra udev
+  do ATK Control já libera o hidraw do receptor. Alternativa de fallback para
+  remapear botões no Linux: input-remapper/keyd em nível evdev (não configura
+  DPI/polling do mouse).
 - **Teclado CIDOO QK61 (desktop):** spec VIA em `~/Downloads/CIDOO QK61.JSON`
   (VID `36b0`, PID `3035` com fio). Firmware expõe raw HID VIA em `hidraw8`
   (usage page 0xFF60/usage 0x61). Sem regra udev o Chrome vê o device via
