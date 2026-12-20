@@ -256,6 +256,16 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
     ativo com `enabled: true`, `stayAwake: false`, `screensaver: 900`,
     `lock: 0`. **Pendente:** validar o ciclo completo de 15 min sem input e o
     `idle_inhibit` de jogos via Steam/gamescope (janela gamescope fullscreen).
+- **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
+  no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
+  e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
+  janela no workspace ativo, e suporte genérico a `hoverReveal: true` por
+  widget no `shell.json`. Em `config/omarchy/shell.json`, `omarchy.elsewhen`
+  (world clock) e `omarchy.weather` têm `hoverReveal: true`: ficam recolhidos
+  abaixo do relógio e aparecem juntos ao passar o mouse perto dali, somem ao
+  sair (hold de 120 ms); painel aberto mantém o grupo visível. Testado com
+  `hl.dsp.cursor.move` + screenshots (aparece/some). O menu manual do
+  screensaver continua usando o binário real (`omarchy-launch-screensaver force`).
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
