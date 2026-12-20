@@ -266,6 +266,25 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   sair (hold de 120 ms); painel aberto mantém o grupo visível. Testado com
   `hl.dsp.cursor.move` + screenshots (aparece/some). O menu manual do
   screensaver continua usando o binário real (`omarchy-launch-screensaver force`).
+- **App launcher / ocultar apps (desktop, 2026-12-20):** clone
+  `rnicola.dock` em `config/omarchy/plugins/rnicola.dock` (→
+  `~/.config/omarchy/plugins/rnicola.dock`; `shell.json` com
+  `plugins: rnicola.dock` e `omarchy.dock` desabilitado). O clone declara
+  `kinds: ["service", "menu"]` com `MenuStub.qml` só para receber a capability
+  `appLibrary` do shell (o proxy de menu não tem `version`/`refreshVersions`/
+  `dockClickMode`; esses usos foram guardados). `AppGrid.qml` filtra uma lista
+  de desktop ids ocultos, lida de `~/.config/omarchy/launcher.hides`
+  (`config/omarchy/launcher.hides`, um id por linha, `#` comentários) e
+  adiciona o item **Hide** no menu de botão direito (junto de Open/Keep in
+  dock/Uninstall). `config/local/bin/omarchy-launcher-hide` (→
+  `~/.local/bin/omarchy-launcher-hide`) adiciona ids (`omarchy-launcher-hide
+  <id>`) ou remove (`--unhide <id>`) sem quebrar o symlink do Dotfiles.
+  Testado: grid lista 36 apps; esconder `foot` caiu para 35 e `--unhide`
+  voltou a 36; symlink do `launcher.hides` preservado. O clique direito em
+  Hide não foi automatizado (sem injeção de botão direito); o item usa o
+  mesmo `MenuRow` dos demais. A busca/menu `Super+Space` (plugin
+  `omarchy.menu`) continua usando o `AppLibrary` do sistema e não aplica essa
+  lista; só o grid do launcher.
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
