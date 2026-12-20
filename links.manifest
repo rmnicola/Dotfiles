@@ -13,3 +13,11 @@ omarchy/shell.json          .config/omarchy/shell.json
 omarchy/plugins/rnicola.idle .config/omarchy/plugins/rnicola.idle
 omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 local/bin/omarchy-idle-blank .local/bin/omarchy-idle-blank
+foot/foot.ini             .config/foot/foot.ini
+rn-pad/config.json          .config/rn-pad/config.json
+rn-pad/osk/shell.qml        .config/rn-pad/osk/shell.qml
+local/bin/rn-pad-steam      .local/bin/rn-pad-steam
+local/bin/rn-pad-steam-audio .local/bin/rn-pad-steam-audio
+systemd/user/rn-pad.service .config/systemd/user/rn-pad.service
+hypr/monitors.lua           .config/hypr/monitors.lua
+hypr/looknfeel.lua          .config/hypr/looknfeel.lua
