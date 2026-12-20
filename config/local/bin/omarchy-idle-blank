@@ -1,0 +1,22 @@
+#!/bin/bash
+# Omarchy idle "screensaver" for OLED displays: turn the displays off with
+# DPMS instead of drawing Omarchy's animated screensaver.
+#
+# Started by the rnicola.idle service when the machine is idle. The idle
+# service stops it on user activity by killing the process whose argv matches
+# the Omarchy screensaver path, then runs omarchy-system-wake (DPMS on).
+# Hyprland also re-enables DPMS directly on key press or mouse move.
+
+set -euo pipefail
+
+# Respect Omarchy's global screensaver availability toggle.
+if omarchy-toggle-enabled screensaver-off 2>/dev/null; then
+  exit 0
+fi
+
+# Disables every active output (both OLED monitors) through Hyprland DPMS.
+omarchy-brightness-display off
+
+# Stay alive until the idle service kills us on activity. argv[0] matches the
+# pkill pattern used by the idle service's screensaverStopProcess.
+exec -a "/usr/lib/omarchy-screensaver/omarchy-screensaver" sleep infinity
