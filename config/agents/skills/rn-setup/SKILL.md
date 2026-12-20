@@ -102,10 +102,15 @@ setup.sh            # entrypoint do setup pós-instalação
   TUI humana (Bubble Tea) e CLI de agente (`list/plan/apply/verify/status`,
   `--json`/NDJSON, sem prompts). Primeira etapa a portar: `cleanup`.
 
-- Ordem das etapas planejadas:
-  1. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
+- Ordem das etapas planejadas (atualizada em 2026-12-19):
+  1. **Hardware / dispositivos (primeiro):** configurações que dependem do
+     hardware e podem exigir reboots — TPM/LUKS para desbloquear o disco sem
+     senha, Secure Boot, eventual persistência de LED RGB etc. O binário
+     `rn-setup` deve checar o que já está feito e pular para a próxima etapa
+     com segurança (retomável, idempotente).
+  2. **Cleanup do Omarchy:** remover preinstalls/launchers/pacotes que o
      usuário não quer (decisões abaixo).
-  2. **Instalação de aplicações/pacotes:** instalar o que o usuário quer usar
+  3. **Instalação de aplicações/pacotes:** instalar o que o usuário quer usar
      via métodos nativos do Omarchy (`omarchy install ...`, `omarchy pkg add`,
      `omarchy pkg aur add`) e manter um **manifesto declarativo de apps** na
      etapa `apps` do `rn-setup`. Lista inicial decidida em 2026-12-19:
@@ -114,9 +119,10 @@ setup.sh            # entrypoint do setup pós-instalação
      (`starship`, já vem na base), **Steam + ferramentas de gaming**
      (`steam`, `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
      `lib32-gamemode`, usuário no grupo `gamemode`; via
-     `omarchy install gaming tools` + Steam). Mais apps serão decididos aos
-     poucos (ex.: Discord nativo e cliente de WhatsApp depois).
-  3. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
+     `omarchy install gaming tools` + Steam), **OpenRGB** (`openrgb`).
+     Mais apps serão decididos aos poucos (ex.: Discord nativo e cliente de
+     WhatsApp depois).
+  4. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
      (wrapper em torno de `omarchy setup git`), Steam/Gamescope, OpenCode,
      Neovim (básico por enquanto), hooks/Omarchy, overrides Hyprland em Lua
      etc., conforme forem decididos e testados.
@@ -185,11 +191,16 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
   de apps da etapa 2**. Persistência após boot/suspensão fica para depois
   (serviço/autostart ou BIOS Aura Off).
-- **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`, boot
-  systemd-boot + UKI, Secure Boot atualmente desligado; Omarchy x86 usa
-  initramfs busybox com hook `encrypt`, então TPM2 do `systemd-cryptenroll`
-  exigirá initramfs systemd + `sd-encrypt` (e provavelmente Secure Boot antes);
-  planejar com fallback de senha e testes de boot antes de aplicar.
+- **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`.
+  **Secure Boot ativado pelo usuário em 2026-12-19** (boot systemd-boot Type 1
+  com kernel assinado; PCR7/9/12 medidos, PCR11 zerado). Omarchy x86 ainda usa
+  initramfs busybox com hook `encrypt`; para TPM2/sd-encrypt será preciso um
+  drop-in de mkinitcpio com initramfs systemd + `sd-encrypt` e
+  `rd.luks.options=...=tpm2-device=auto` na cmdline, depois enroller TPM2
+  (`systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7+9+12`), mantendo
+  keyslot de senha e fallback de boot; planejar/backup LUKS e testar reboot.
+  Troca de hooks perde `omarchy-splash` (usa Plymouth) e possivelmente os hooks
+  busybox `omarchy-snapshot-overlay`/`omarchy-restore` — validar antes.
 
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
