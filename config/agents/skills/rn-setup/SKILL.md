@@ -322,9 +322,11 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - Módulo `cleanup` criado em `setup/modules/cleanup.sh` com as decisões acima
   (remove `cliamp`, `libreoffice-fresh`, `flowtunes` e os 15 launchers
   escolhidos; mantém o resto). Testes passam 8/8; `./setup.sh --dry-run`
-  mostra a lista exata. **Ainda não aplicado no sistema**: remoção de pacotes
-  precisa de root; remover os launchers só será feito junto com a aplicação do
-  cleanup, após autorização do usuário.
+  mostra a lista exata. **Aplicado no sistema em 2026-12-20** via
+  `./setup.sh --only cleanup` (pkexec autorizado pelo usuário): 15 launchers
+  removidos de `~/.local/share/applications`; removidos `cliamp`,
+  `libreoffice-fresh`, `flowtunes` + 36 dependências sem uso (39 pacotes,
+  589,92 MiB); `verify_cleanup` ok.
 - O módulo `cleanup` é o primeiro na ordem padrão do `setup.sh`:
   `cleanup`, `links`, `zsh`, `verify`.
 - Idle OLED (15 min, DPMS off, sem lock) aplicado via `./setup.sh --only links`:
