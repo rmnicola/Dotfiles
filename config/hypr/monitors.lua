@@ -49,7 +49,7 @@ end
 -- HDR itself is only requested by gamescope in rn-pad-steam, never here.
 hl.monitor({
   output = "desc:LG Electronics LG TV SSCR2 0x01010101",
-  mode = "preferred",
+  mode = "3840x2160@120",
   position = "auto",
   scale = 2,
   bitdepth = 10,
