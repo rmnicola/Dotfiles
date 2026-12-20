@@ -119,9 +119,11 @@ setup.sh            # entrypoint do setup pós-instalação
      (`starship`, já vem na base), **Steam + ferramentas de gaming**
      (`steam`, `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
      `lib32-gamemode`, usuário no grupo `gamemode`; via
-     `omarchy install gaming tools` + Steam), **OpenRGB** (`openrgb`).
-     Mais apps serão decididos aos poucos (ex.: Discord nativo e cliente de
-     WhatsApp depois).
+     `omarchy install gaming tools` + Steam), **OpenRGB** (`openrgb`),
+     **ATK Control** (`atk-control`, AUR — GUI/CLI para mouse ATK/VXE;
+     instalar via AUR e inclui regra udev `71-atk-control.rules` para
+     `373b:*`). Mais apps serão decididos aos poucos (ex.: Discord nativo e
+     cliente de WhatsApp depois).
   4. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
      (wrapper em torno de `omarchy setup git`), Steam/Gamescope, OpenCode,
      Neovim (básico por enquanto), hooks/Omarchy, overrides Hyprland em Lua
@@ -191,6 +193,13 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
   de apps da etapa 2**. Persistência após boot/suspensão fica para depois
   (serviço/autostart ou BIOS Aura Off).
+- **Mouse ATK/VXE (desktop):** receptor `373b:10c9 Compx NK mouse NANO dongle`
+  (linha ATK/VXE NearLink; compatível com VXE R1 NK 1K). Software escolhido:
+  **ATK Control** (AUR `atk-control` v0.9.22, GUI `atk-control` + CLI
+  `atkctl`), pacote já instalado com regra udev `/usr/lib/udev/rules.d/71-atk-control.rules`
+  (uaccess para `373b`/`3554`). Também existe o ATK HUB oficial via WebHID
+  (`https://hub.atkgear.com/`) para firmware/recursos extras. Entra na lista
+  de apps da etapa 3.
 - **Teclado CIDOO QK61 (desktop):** spec VIA em `~/Downloads/CIDOO QK61.JSON`
   (VID `36b0`, PID `3035` com fio). Firmware expõe raw HID VIA em `hidraw8`
   (usage page 0xFF60/usage 0x61). Sem regra udev o Chrome vê o device via
