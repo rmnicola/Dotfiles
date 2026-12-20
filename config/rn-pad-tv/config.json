@@ -1,0 +1,8 @@
+{
+  "host": "LGwebOSTV.local",
+  "mac": "00:11:22:33:44:55",
+  "broadcast": "255.255.255.255",
+  "port": 3000,
+  "bitdepth": 10,
+  "cm": "srgb"
+}

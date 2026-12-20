@@ -51,7 +51,7 @@ hl.monitor({
   output = "desc:LG Electronics LG TV SSCR2 0x01010101",
   mode = "3840x2160@120",
   position = "auto",
-  scale = 2,
+  scale = 3,
   bitdepth = 10,
   cm = "srgb",
 })

@@ -24,3 +24,5 @@ local/bin/rn-pad-steam-audio .local/bin/rn-pad-steam-audio
 systemd/user/rn-pad.service .config/systemd/user/rn-pad.service
 hypr/monitors.lua           .config/hypr/monitors.lua
 hypr/looknfeel.lua          .config/hypr/looknfeel.lua
+local/bin/rn-pad-tv         .local/bin/rn-pad-tv
+rn-pad-tv/config.json       .config/rn-pad-tv/config.json
