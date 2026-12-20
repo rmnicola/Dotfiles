@@ -191,6 +191,14 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
   de apps da etapa 2**. Persistência após boot/suspensão fica para depois
   (serviço/autostart ou BIOS Aura Off).
+- **Teclado CIDOO QK61 (desktop):** spec VIA em `~/Downloads/CIDOO QK61.JSON`
+  (VID `36b0`, PID `3035` com fio). Firmware expõe raw HID VIA em `hidraw8`
+  (usage page 0xFF60/usage 0x61). Sem regra udev o Chrome vê o device via
+  WebHID mas o VIA falha ("does not seem to respond"); regra aplicada e testada:
+  `/etc/udev/rules.d/60-cidoo-qk61.rules` com
+  `KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", ATTRS{idProduct}=="3035", TAG+="uaccess"`.
+  Deve virar parte da etapa de hardware do `rn-setup`. Dongle 2.4G é
+  `36b0:3002` (PID diferente da spec do VIA; VIA provavelmente só com fio).
 - **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`.
   **Secure Boot ativado pelo usuário em 2026-12-19** (boot systemd-boot Type 1
   com kernel assinado; PCR7/9/12 medidos, PCR11 zerado). Omarchy x86 ainda usa
