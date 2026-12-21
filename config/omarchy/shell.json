@@ -101,13 +101,11 @@
   },
   "cloneSourceRestores": [
     "rnicola.idle",
-    "rnicola.dock",
-    "rnicola.notifications"
+    "rnicola.dock"
   ],
   "disabledPlugins": [
     "omarchy.idle",
-    "omarchy.dock",
-    "omarchy.notifications"
+    "omarchy.dock"
   ],
   "dock": {
     "background": "auto",
@@ -134,9 +132,6 @@
     },
     {
       "id": "rnicola.dock"
-    },
-    {
-      "id": "rnicola.notifications"
     }
   ],
   "version": 1
