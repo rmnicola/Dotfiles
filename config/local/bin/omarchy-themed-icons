@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Recolor app icons to follow the current Omarchy theme (XDG paths).
+
+For each target app icon (SVG in ~/.local/share/icons/hicolor/scalable/apps/),
+keep a pristine `.orig` copy on first run, then map every source color:
+the most saturated parts take the theme accent, the rest follow a
+luminance ramp between the theme's deep background and foreground.
+Runs from the theme-set hook; safe to run manually anytime.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+def xdg(name, default):
+    return Path(os.environ.get(name, Path.home() / default))
+
+STATE_HOME = xdg("XDG_STATE_HOME", ".local/state")
+DATA_HOME = xdg("XDG_DATA_HOME", ".local/share")
+ICONS_DIR = DATA_HOME / "icons/hicolor/scalable/apps"
+TARGETS = ["zapfast", "io.github.yapfast.Yapfast"]
+
+
+def load_colors():
+    path = STATE_HOME / "omarchy/current/theme/colors.toml"
+    try:
+        text = path.read_text()
+    except OSError:
+        return None
+    colors = {}
+    for line in text.splitlines():
+        m = re.match(r'\s*(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', line)
+        if m:
+            colors[m.group(1)] = m.group(2).lower()
+    return colors or None
+
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def hx(r, g, b):
+    return "#%02x%02x%02x" % (round(r), round(g), round(b))
+
+
+def mix(a, b, t):
+    ca, cb = rgb(a), rgb(b)
+    return hx(*[ca[i] * (1 - t) + cb[i] * t for i in range(3)])
+
+
+def luminance(h):
+    r, g, b = [v / 255 for v in rgb(h)]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def saturation(h):
+    vals = rgb(h)
+    mx, mn = max(vals), min(vals)
+    return 0.0 if mx == 0 else (mx - mn) / mx
+
+
+def themed_svg(svg, colors):
+    dark = colors.get("mode") != "light" if "mode" in colors else True
+    fg = colors.get("foreground", "#ffffff" if dark else "#111318")
+    bg = colors.get("background", "#1e1e2e" if dark else "#ffffff")
+    deep = colors.get("darker_background", mix(bg, "#000000" if dark else fg, 0.45))
+    accent = colors.get("accent", "#5865f2")
+
+    found = {}
+    for m in re.finditer(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}|[0-9a-fA-F]{3})\b", svg):
+        raw = m.group(0).lower()
+        found[raw] = m.group(1)
+    if not found:
+        return svg
+
+    def base6(raw):
+        h = raw[1:]
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return "#" + h[:6], h[6:]
+
+    bases = sorted({base6(r)[0] for r in found})
+    lums = [luminance(b) for b in bases]
+    lo, hi = min(lums), max(lums)
+
+    mapping = {}
+    for raw in found:
+        base, alpha = base6(raw)
+        lum = luminance(base)
+        t = 0.5 if hi == lo else (lum - lo) / (hi - lo)
+        ramp = mix(fg, deep, t)  # bright source -> deep, dark source -> fg
+        out = mix(ramp, accent, saturation(base) * 0.85)
+        mapping[raw] = out + alpha
+
+    # Replace via placeholders so mappings cannot cascade into each other.
+    result = svg
+    placeholders = {}
+    for i, (src, dst) in enumerate(sorted(mapping.items(), key=lambda kv: -len(kv[0]))):
+        ph = f"\x00{i}\x00"
+        placeholders[ph] = dst
+        result = re.sub(re.escape(src), ph, result, flags=re.I)
+    for ph, dst in placeholders.items():
+        result = result.replace(ph, dst)
+    return result
+
+
+def main():
+    colors = load_colors()
+    if not colors:
+        print("omarchy-themed-icons: colors.toml nao encontrado", file=sys.stderr)
+        return 1
+    # mode lives on its own line in colors.toml (not a color): read it too.
+    try:
+        text = (STATE_HOME / "omarchy/current/theme/colors.toml").read_text()
+        if re.search(r'\bmode\s*=\s*"light"', text):
+            colors["mode"] = "light"
+    except OSError:
+        pass
+
+    for name in TARGETS:
+        svg_path = ICONS_DIR / f"{name}.svg"
+        orig_path = ICONS_DIR / f"{name}.svg.orig"
+        if not svg_path.exists() and not orig_path.exists():
+            print(f"omarchy-themed-icons: {name}.svg nao instalado, pulando", file=sys.stderr)
+            continue
+        if not orig_path.exists():
+            orig_path.write_bytes(svg_path.read_bytes())
+        svg = orig_path.read_text()
+        svg_path.write_text(themed_svg(svg, colors))
+        print(f"omarchy-themed-icons: {name} recoloreado")
+
+    cache = DATA_HOME / "icons/hicolor"
+    if cache.exists():
+        subprocess.run(["gtk-update-icon-cache", "-f", str(cache)],
+                       capture_output=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Recolor chat app icons (ZapFast/Yapfast) to the new Omarchy theme.
+set -u
+
+if command -v omarchy-themed-icons >/dev/null 2>&1; then
+  omarchy-themed-icons >/dev/null 2>&1 || true
+fi
