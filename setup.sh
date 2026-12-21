@@ -22,7 +22,7 @@ Options:
   --only <modules>    Comma-separated modules to run: cleanup,links,apps,zsh,verify
   -h, --help          Show this help
 
-Default: cleanup, links, apps, zsh, verify (verify is skipped in --dry-run).
+Default: cleanup, apps, links, zsh, verify (verify is skipped in --dry-run).
 EOF
 }
 
@@ -62,9 +62,9 @@ done
 if ((only_mode == 1)); then
   modules=("${only_modules[@]}")
 elif [[ "$DRY_RUN" == 1 ]]; then
-  modules=(cleanup links apps zsh)
+  modules=(cleanup apps links zsh)
 else
-  modules=(cleanup links apps zsh verify)
+  modules=(cleanup apps links zsh verify)
 fi
 
 for module in "${modules[@]}"; do

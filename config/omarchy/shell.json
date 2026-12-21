@@ -100,10 +100,12 @@
     "position": "right"
   },
   "cloneSourceRestores": [
-    "rnicola.idle"
+    "rnicola.idle",
+    "rnicola.dock"
   ],
   "disabledPlugins": [
-    "omarchy.idle"
+    "omarchy.idle",
+    "omarchy.dock"
   ],
   "dock": {
     "background": "auto",
@@ -127,6 +129,9 @@
   "plugins": [
     {
       "id": "rnicola.idle"
+    },
+    {
+      "id": "rnicola.dock"
     }
   ],
   "version": 1
