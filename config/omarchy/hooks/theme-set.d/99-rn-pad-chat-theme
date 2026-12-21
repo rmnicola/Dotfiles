@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Generate chat-app themes from the current Omarchy palette (XDG paths):
+# - Yapfast (Discord): custom theme entry in layout.json (accent-derived)
+# - ZapFast (WhatsApp): ensure settings theme="system" (fastframe derives
+#   its palette from the Omarchy colors.toml by itself)
+# Runs on every theme change via Omarchy's theme-set hooks.
+set -u
+
+python3 - <<'PY'
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+def xdg(name, default):
+    return Path(os.environ.get(name, Path.home() / default))
+
+state_home = xdg("XDG_STATE_HOME", ".local/state")
+config_home = xdg("XDG_CONFIG_HOME", ".config")
+data_home = xdg("XDG_DATA_HOME", ".local/share")
+
+colors_path = state_home / "omarchy/current/theme/colors.toml"
+try:
+    text = colors_path.read_text()
+except OSError as e:
+    print(f"rn-pad-chat-theme: nao li {colors_path}: {e}", file=sys.stderr)
+    sys.exit(0)
+
+colors = {}
+mode = "dark"
+for line in text.splitlines():
+    m = re.match(r'\s*(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', line)
+    if m:
+        colors[m.group(1)] = m.group(2).lower()
+    elif re.match(r'\s*mode\s*=\s*"light"', line):
+        mode = "light"
+dark = mode != "light"
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+def hx(r, g, b):
+    return "#%02x%02x%02x" % (round(r), round(g), round(b))
+
+def mix(a, b, t):
+    ca, cb = rgb(a), rgb(b)
+    return hx(*[ca[i] * (1 - t) + cb[i] * t for i in range(3)])
+
+def ink_on(h):
+    r, g, b = [v / 255 for v in rgb(h)]
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return "#111318" if lum > 0.55 else "#f5f7fa"
+
+bg = colors.get("background", "#1e1e2e" if dark else "#ffffff")
+fg = colors.get("foreground", "#ffffff" if dark else "#111318")
+acc = colors.get("accent", "#5865f2")
+mut = colors.get("muted", mix(fg, bg, 0.45))
+deep = colors.get("darker_background", mix(bg, "#000000" if dark else fg, 0.45))
+mid = colors.get("dark_background", mix(bg, "#000000" if dark else fg, 0.22))
+raised_c = colors.get("lighter_background", mix(bg, fg, 0.12))
+line_c = mix(fg, bg, 0.82 if dark else 0.78)
+hover = mix(raised_c, acc, 0.15)
+toward_light = dark
+
+yap_colours = {
+    "rail": deep,
+    "sidebar": mid,
+    "panel": bg,
+    "chat": bg,
+    "stage": bg,
+    "raised": raised_c,
+    "field": mix(raised_c, fg, 0.06),
+    "sunken": deep,
+    "hover": hover,
+    "active": mix(raised_c, acc, 0.30),
+    "row-hover": mix(bg, acc, 0.12),
+    "line": line_c,
+    "edge": mix(bg, "#000000", 0.5) if dark else mix(bg, fg, 0.75),
+    "outline": line_c,
+    "outline-chat": line_c,
+    "outline-field": line_c,
+    "text": fg,
+    "secondary": colors.get("light_foreground" if dark else "dark_foreground", mix(fg, bg, 0.25)),
+    "muted": mut,
+    "faint": mix(mut, bg, 0.45),
+    "accent": acc,
+    "accent-hover": mix(acc, "#ffffff" if toward_light else bg, 0.20),
+    "on-accent": ink_on(acc),
+    "accent-soft": acc + "26",
+    "danger": colors.get("red", "#f38ba8"),
+    "danger-hover": mix(colors.get("red", "#f38ba8"), "#ffffff" if dark else bg, 0.18),
+    "on-danger": ink_on(colors.get("red", "#f38ba8")),
+    "live": colors.get("green", "#3ecf7e"),
+    "loud": colors.get("orange", "#ff8c42"),
+    "link": colors.get("blue", acc),
+    "button-default": raised_c,
+    "button-default-hover": hover,
+    "overlay": mix(bg, "#000000", 0.55) if dark else mix(bg, fg, 0.65),
+    "shimmer": colors.get("light_foreground" if dark else "dark_foreground", mix(fg, bg, 0.25)),
+    "reply-spine": acc,
+    "tooltip": raised_c,
+    "avatar": mix(raised_c, bg, 0.5),
+}
+
+# --- Yapfast: upsert custom theme in layout.json ---
+layout_path = data_home / "yapfast/layout.json"
+try:
+    layout = json.loads(layout_path.read_text()) if layout_path.exists() else {}
+except Exception:
+    layout = {}
+custom = layout.get("custom_themes") or []
+entry = next((c for c in custom if c.get("name") == "Omarchy"), None)
+if entry is None:
+    nums = [int(c["id"].split(":")[1]) for c in custom
+            if str(c.get("id", "")).startswith("custom:") and c["id"].split(":")[1].isdigit()]
+    entry = {"id": f"custom:{max(nums, default=0) + 1}", "name": "Omarchy"}
+    custom.append(entry)
+entry.update({
+    "base": "bonfire" if dark else "one-light",
+    "dark": dark,
+    "colours": yap_colours,
+})
+layout["custom_themes"] = custom
+layout["theme"] = entry["id"]
+layout_path.parent.mkdir(parents=True, exist_ok=True)
+layout_path.write_text(json.dumps(layout, indent=2) + "\n")
+
+# --- ZapFast: keep its native system-theme following enabled ---
+settings_path = config_home / "zapfast/settings.json"
+if settings_path.exists():
+    try:
+        settings = json.loads(settings_path.read_text())
+        if settings.get("theme") != "system":
+            settings["theme"] = "system"
+            settings_path.write_text(json.dumps(settings, indent=2) + "\n")
+    except Exception:
+        pass
+PY

@@ -27,3 +27,4 @@ hypr/looknfeel.lua          .config/hypr/looknfeel.lua
 local/bin/rn-pad-tv         .local/bin/rn-pad-tv
 rn-pad-tv/config.json       .config/rn-pad-tv/config.json
 hypr/bindings.lua           .config/hypr/bindings.lua
+omarchy/hooks/theme-set.d/99-rn-pad-chat-theme .config/omarchy/hooks/theme-set.d/99-rn-pad-chat-theme
