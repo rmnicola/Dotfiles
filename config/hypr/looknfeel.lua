@@ -64,3 +64,11 @@ hl.layer_rule({
   no_anim = true,
   animation = "none",
 })
+
+-- Browsers stay opaque; the glassy toggle's window fade applies to the rest.
+local function browser_opaque()
+  o.window("^(google-chrome|firefox|org\\.mozilla\\.firefox)$", { opacity = "1.0 1.0" })
+end
+for _, event in ipairs({ "hyprland.start", "config.reloaded" }) do
+  hl.on(event, browser_opaque)
+end
