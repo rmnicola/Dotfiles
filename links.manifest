@@ -30,6 +30,3 @@ hypr/bindings.lua           .config/hypr/bindings.lua
 omarchy/hooks/theme-set.d/99-rn-pad-chat-theme .config/omarchy/hooks/theme-set.d/99-rn-pad-chat-theme
 local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 omarchy/hooks/theme-set.d/98-app-icons .config/omarchy/hooks/theme-set.d/98-app-icons
-local/bin/omarchy-hide-games .local/bin/omarchy-hide-games
-systemd/user/omarchy-hide-games.path .config/systemd/user/omarchy-hide-games.path
-systemd/user/omarchy-hide-games.service .config/systemd/user/omarchy-hide-games.service
