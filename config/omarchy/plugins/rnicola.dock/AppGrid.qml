@@ -27,6 +27,12 @@ Item {
   property var menuEntry: null
   property point menuPoint
   property string filterText: ""
+  // Runtime-only: right-click empty area toggles showing hidden apps.
+  // Reset on close(), so a shell reset hides them again unless unhidden.
+  property bool showHiddenApps: false
+  property var hiddenScanEntries: []
+  property bool bgMenuOpen: false
+  property point bgMenuPoint
   property int selectedIndex: 0
   property var apps: []
   // Desktop ids hidden from the launcher, one per line in
@@ -83,6 +89,8 @@ Item {
     root.dragging = false
     root.dragEntry = null
     root.menuEntry = null
+    root.bgMenuOpen = false
+    root.showHiddenApps = false
   }
 
   function dragTo(entry, point) {
@@ -123,6 +131,7 @@ Item {
   }
 
   function openMenu(entry, point) {
+    root.bgMenuOpen = false
     root.menuEntry = entry
     root.menuPoint = point
   }
@@ -174,8 +183,20 @@ Item {
 
   function rebuild() {
     root.appsStale = false
-    var rows = root.appLibrary ? root.appLibrary.sortedEntries(root.filterText) : []
-    rows = rows.filter(function(row) { return !root.isHiddenApp(row.entry) })
+    var rows
+    if (root.showHiddenApps) {
+      var visible = root.appLibrary ? root.appLibrary.sortedEntries(root.filterText) : []
+      rows = visible.filter(function(row) { return !root.isHiddenApp(row.entry) })
+      var q = root.filterText.toLowerCase()
+      var hidden = root.hiddenScanEntries.filter(function(e) {
+        return !q || e.name.toLowerCase().indexOf(q) >= 0
+      }).map(function(entry) { return { entry: entry } })
+      rows = rows.concat(hidden)
+      if (!hiddenScan.running) hiddenScan.running = true
+    } else {
+      rows = root.appLibrary ? root.appLibrary.sortedEntries(root.filterText) : []
+      rows = rows.filter(function(row) { return !root.isHiddenApp(row.entry) })
+    }
     root.apps = rows.map(function(row) { return row.entry })
     root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.apps.length - 1))
     grid.positionViewAtBeginning()
@@ -204,6 +225,7 @@ Item {
   function launch(index) {
     var entry = root.apps[index]
     if (!entry || !root.appLibrary) return
+    if (entry._hiddenPlain) return
     root.close()
     if (root.dock) root.dock.launchEntry(entry)
     else root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
@@ -224,6 +246,26 @@ Item {
   // Apps installed or removed while the grid is closed are picked up when it
   // next opens.
   property bool appsStale: false
+
+  // Lists NoDisplay entries (excluded upstream by the DesktopEntries
+  // provider) so Show Hidden can display them; plain objects by design.
+  Process {
+    id: hiddenScan
+    property string collected: ""
+    command: ["bash", "-c", "seen=' '; for d in \"$HOME/.local/share/applications\" /usr/share/applications; do for f in \"$d\"/*.desktop; do [ -s \"$f\" ] || continue; id=$(basename \"$f\" .desktop); case \"$seen\" in \" $id \") continue;; esac; seen=\"$seen$id \"; awk -v id=\"$id\" '/^\\[Desktop Entry\\]/{m=1;next} /^\\[/{m=0} m&&/^NoDisplay=true/{hd=1} m&&/^Name=/{name=substr($0,6)} m&&/^Icon=/{icon=substr($0,6)} END{if(hd&&name!=\"\") printf \"%s\\t%s\\t%s\\n\", id, name, icon}' \"$f\"; done; done | sort -t '	' -k2 -f"]
+    stdout: SplitParser { onRead: function(line) { hiddenScan.collected += line + "\n" } }
+    onStarted: collected = ""
+    onExited: {
+      var entries = []
+      var lines = String(collected || "").split(/\n/)
+      for (var i = 0; i < lines.length; i++) {
+        var f = lines[i].split("\t")
+        if (f.length >= 2 && f[0].length > 0) entries.push({ id: f[0], name: f[1], icon: f[2] || f[0], noDisplay: true, _hiddenPlain: true })
+      }
+      root.hiddenScanEntries = entries
+      if (root.showHiddenApps && root.opened) root.refresh()
+    }
+  }
 
   FileView {
     id: hiddenAppsFile
@@ -289,7 +331,16 @@ Item {
       MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: root.menuEntry = null
+        onClicked: function(mouse) {
+          if (mouse.button === Qt.RightButton) {
+            root.bgMenuPoint = card.mapToItem(panel.contentItem, mouse.x, mouse.y)
+            root.bgMenuOpen = true
+            root.menuEntry = null
+          } else {
+            root.menuEntry = null
+            root.bgMenuOpen = false
+          }
+        }
       }
 
       ConfirmDialog {
@@ -411,6 +462,7 @@ Item {
               required property int index
               required property var modelData
               readonly property bool selected: index === root.selectedIndex
+              readonly property bool hiddenApp: root.showHiddenApps && (modelData.noDisplay === true || root.isHiddenApp(modelData))
               property point pressPoint
               // A press that wanders is a drag in the making, not a click.
               property bool moved: false
@@ -427,6 +479,7 @@ Item {
                 sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
                 source: root.appLibrary ? root.appLibrary.iconSource(cell.modelData.icon) : ""
                 fillMode: Image.PreserveAspectFit
+                opacity: cell.hiddenApp ? 0.45 : 1
                 // Loaded with the cell, from Qt's image cache after the first
                 // open, so icons do not pop in after the grid has appeared.
                 asynchronous: false
@@ -452,6 +505,7 @@ Item {
                 textFormat: Text.PlainText
                 text: root.appLibrary ? root.appLibrary.entryName(cell.modelData) : ""
                 color: cell.selected ? Commons.Color.menu.selectedText : Commons.Color.menu.text
+                opacity: cell.hiddenApp ? 0.55 : 1
                 font.family: Style.font.menuFamily
                 font.pixelSize: Style.font.body
                 horizontalAlignment: Text.AlignHCenter
@@ -550,6 +604,7 @@ Item {
 
       readonly property var entry: root.menuEntry
       readonly property bool pinned: !!entry && !!root.dock && root.dock.isPinned(String(entry.id || ""))
+      readonly property bool hiddenEntry: !!entry && (entry.noDisplay === true || root.isHiddenApp(entry))
 
       visible: !!entry && !root.dragging
       width: Math.max(Style.space(160), menuColumn.implicitWidth) + padding * 2
@@ -596,13 +651,62 @@ Item {
         }
 
         MenuRow {
+          visible: !menu.hiddenEntry
           text: "Hide"
           onTriggered: root.hideApp(menu.entry)
         }
 
         MenuRow {
+          visible: menu.hiddenEntry
+          text: "Unhide"
+          onTriggered: {
+            if (menu.entry) Util.execArgv([Quickshell.env("HOME") + "/.local/bin/omarchy-launcher-hide", "--unhide", String(menu.entry.id || "")])
+            root.menuEntry = null
+          }
+        }
+
+        MenuRow {
           text: Commons.I18n.t("dock.uninstall")
           onTriggered: root.requestUninstall(menu.entry)
+        }
+      }
+    }
+
+    // Right-click on empty grid area: toggle showing hidden apps.
+    BorderSurface {
+      id: bgMenu
+
+      visible: root.bgMenuOpen && !root.dragging
+      width: Math.max(Style.space(180), bgMenuColumn.implicitWidth) + padding * 2
+      height: bgMenuColumn.implicitHeight + padding * 2
+      x: LayoutMirroring.enabled
+        ? Math.max(Style.gapsOut, root.bgMenuPoint.x - width)
+        : Math.min(root.bgMenuPoint.x, panel.width - width - Style.gapsOut)
+      y: Math.min(root.bgMenuPoint.y, panel.height - height - Style.gapsOut)
+      radius: Style.cornerRadius
+      color: Commons.Color.popups.background
+      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+      padding: Style.spacing.sm
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+      }
+
+      Column {
+        id: bgMenuColumn
+        x: bgMenu.contentLeftInset
+        y: bgMenu.contentTopInset
+        width: bgMenu.width - bgMenu.contentLeftInset - bgMenu.contentRightInset
+
+        MenuRow {
+          text: (root.showHiddenApps ? "✓ " : "") + "Show Hidden"
+          onTriggered: {
+            root.showHiddenApps = !root.showHiddenApps
+            root.bgMenuOpen = false
+            root.refresh()
+          }
         }
       }
     }

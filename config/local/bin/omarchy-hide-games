@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Hide game shortcuts from the Omarchy app launcher grid.
+#
+# The shell's app scan hides entries whose effective .desktop file has
+# NoDisplay=true (user dir overrides system dir), so this script makes sure
+# a user-local copy of every game entry carries NoDisplay=true. It also
+# records the ids in ~/.config/omarchy/launcher.hides for compatibility.
+# Triggered by the omarchy-hide-games systemd --user path unit whenever
+# ~/.local/share/applications changes (e.g. Steam rewrites a shortcut),
+# and runnable by hand anytime. Idempotent.
+
+set -u
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+hides_file="$config_home/omarchy/launcher.hides"
+user_apps="$data_home/applications"
+
+# Desktop ids that are always games regardless of their Exec line.
+extra_ids=("pengvin")
+
+is_game_entry() {
+  local file="$1" id="$2"
+  [[ $id == steamapps-* ]] && return 0
+  for extra in "${extra_ids[@]}"; do
+    [[ $id == "$extra" ]] && return 0
+  done
+  grep -qE '^Exec=.*(steam://rungameid|steamapps/| -applaunch |heroic.*launch)' "$file" 2>/dev/null
+}
+
+apply_nodisplay() {
+  local file="$1" tmp
+  tmp=$(mktemp)
+  awk '
+    /^\[Desktop Entry\]/ && !done { print; print "NoDisplay=true"; done=1; inmain=1; next }
+    /^\[/ { inmain=0 }
+    inmain && /^NoDisplay=/ { next }
+    inmain && /^Hidden=/ { next }
+    { print }
+    END { if (!done) print "NoDisplay=true" }
+  ' "$file" >"$tmp" && cat -- "$tmp" >"$file"
+  rm -f -- "$tmp"
+}
+
+mkdir -p -- "$(dirname -- "$hides_file")" "$user_apps"
+[[ -e $hides_file ]] || : >"$hides_file"
+
+declare -A seen=()
+for dir in "$user_apps" /usr/share/applications; do
+  [[ -d $dir ]] || continue
+  for file in "$dir"/*.desktop; do
+    [[ -s $file ]] || continue
+    id=${file##*/}
+    id=${id%.desktop}
+    [[ -n ${seen[$id]:-} ]] && continue
+    seen[$id]=1
+    if is_game_entry "$file" "$id"; then
+      target="$user_apps/$id.desktop"
+      if [[ $file != "$target" ]]; then
+        cp -- "$file" "$target"
+      fi
+      apply_nodisplay "$target"
+      grep -qxF -- "$id" "$hides_file" || printf '%s\n' "$id" >>"$hides_file"
+      echo "omarchy-hide-games: hidden $id"
+    fi
+  done
+done

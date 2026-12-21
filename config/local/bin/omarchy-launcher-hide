@@ -1,6 +1,8 @@
 #!/bin/bash
 # Hide or unhide applications in the Omarchy app launcher grid.
 # The list lives in ~/.config/omarchy/launcher.hides, one desktop id per line.
+# Hiding also writes NoDisplay=true into a user-local copy of the entry,
+# which is what the shell's app scan actually honors.
 #
 # Usage:
 #   omarchy-launcher-hide <desktop-id>...
@@ -9,7 +11,9 @@
 set -euo pipefail
 
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 file="$config_home/omarchy/launcher.hides"
+user_apps="$data_home/applications"
 mode="hide"
 
 if [[ ${1:-} == "--unhide" ]]; then
@@ -33,12 +37,45 @@ for id in "$@"; do
   ids+=("$id")
 done
 
-mkdir -p -- "$(dirname -- "$file")"
+mkdir -p -- "$(dirname -- "$file")" "$user_apps"
 [[ -e $file ]] || : >"$file"
+
+resolve_entry() {
+  # Echo the effective .desktop path for id (user dir wins over system).
+  local id="$1" candidate
+  for candidate in "$user_apps/$id.desktop" /usr/share/applications/"$id.desktop"; do
+    if [[ -s $candidate ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+set_display() {
+  # set_display <file> <true|false>: rewrite NoDisplay in [Desktop Entry].
+  local target="$1" value="$2" tmp
+  tmp=$(mktemp)
+  awk -v value="$value" '
+    /^\[Desktop Entry\]/ && !done { print; if (value == "true") print "NoDisplay=true"; done=1; inmain=1; next }
+    /^\[/ { inmain=0 }
+    inmain && /^NoDisplay=/ { if (value == "true" && !printed) { print "NoDisplay=true"; printed=1 } next }
+    inmain && /^Hidden=/ { next }
+    { print }
+  ' "$target" >"$tmp"
+  if [[ -s $tmp ]]; then
+    cat -- "$tmp" >"$target"
+  fi
+  rm -f -- "$tmp"
+}
 
 if [[ $mode == hide ]]; then
   for id in "${ids[@]}"; do
     grep -Fxq -- "$id" "$file" || printf '%s\n' "$id" >>"$file"
+    entry=$(resolve_entry "$id") || continue
+    target="$user_apps/$id.desktop"
+    [[ $entry != "$target" ]] && cp -- "$entry" "$target"
+    set_display "$target" true
   done
   exit 0
 fi
@@ -60,3 +97,8 @@ trap 'rm -f -- "$tmp"' EXIT
 } >"$tmp"
 # Write in place so a symlinked dotfile stays a symlink.
 cat -- "$tmp" >"$file"
+
+for id in "${ids[@]}"; do
+  target="$user_apps/$id.desktop"
+  [[ -e $target ]] && set_display "$target" false
+done
