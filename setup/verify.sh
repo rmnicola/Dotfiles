@@ -42,6 +42,7 @@ verify_all() {
 
   verify_cleanup || failed=1
   verify_links || failed=1
+  verify_apps || failed=1
   verify_xdg || failed=1
   verify_zsh || failed=1
 

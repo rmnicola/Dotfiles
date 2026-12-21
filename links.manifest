@@ -26,3 +26,4 @@ hypr/monitors.lua           .config/hypr/monitors.lua
 hypr/looknfeel.lua          .config/hypr/looknfeel.lua
 local/bin/rn-pad-tv         .local/bin/rn-pad-tv
 rn-pad-tv/config.json       .config/rn-pad-tv/config.json
+hypr/bindings.lua           .config/hypr/bindings.lua

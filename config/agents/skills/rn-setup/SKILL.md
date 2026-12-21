@@ -122,7 +122,9 @@ setup.sh            # entrypoint do setup pós-instalação
      `omarchy install gaming tools` + Steam), **OpenRGB** (`openrgb`),
      **ATK Control** (`atk-control`, AUR — GUI/CLI para mouse ATK/VXE;
      instalar via AUR e inclui regra udev `71-atk-control.rules` para
-     `373b:*`). Mais apps serão decididos aos poucos (ex.: Discord nativo e
+     `373b:*`), **qBittorrent** (`qbittorrent`, `extra` — cliente de torrent
+     permanente, decidido e instalado/testado em 2026-12-20, v5.3.1-1).
+     Mais apps serão decididos aos poucos (ex.: Discord nativo e
      cliente de WhatsApp depois).
   4. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
      (wrapper em torno de `omarchy setup git`), Steam/Gamescope, OpenCode,
@@ -326,6 +328,7 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - Módulo `links`: symlinks `~/.config/zsh` e `~/.config/uwsm/env.d/20-user`
   já aplicados no sistema (via `./setup.sh --only links`).
 - **RN-pad no ar (2026-12-20):** repo público `rmnicola/rn-pad` (código, `config.example.json` sanitizado — MAC placeholder, sem segredos) + release `v0.1.0` com binário `rn-pad-linux-x86_64` + sha256 (`scripts/release.sh` republica). Serviço systemd do usuário roda `~/.local/bin/rn-pad`. Encodado nos Dotfiles: `config/rn-pad/` (config com MAC placeholder — preencher o MAC real da TV na máquina), `config/local/bin/rn-pad-steam{,-audio}`, `config/systemd/user/rn-pad.service`, `config/hypr/{monitors,looknfeel}.lua` (10-bit SDR, regra da layer do OSK; monitor por porta `DP-1`, sem serial) e `config/foot/foot.ini` (alpha 0.85 p/ blur do terminal). Falta o módulo de setup que baixa o binário do release (etapa `apps` do rn-setup).
+- **Apps de chat (2026-12-21):** instalados via módulo `apps` do `setup.sh` (download dos `.pkg.tar.zst` dos releases oficiais do GitHub para `~/.local`, sem root): **Yapfast** (Discord em Rust, provisório — o cliente oficial em Rust "Phoenix" estava em acesso antecipado Nitro; quando liberar geral, trocar o download no módulo) e **ZapFast** (`crmne/zapfast`, WhatsApp em Rust). Atalhos: `Super+Shift+D` = Discord, `Super+Shift+Z` = ZapFast (`config/hypr/bindings.lua`).
 - Módulo `zsh`:
   - Pacotes já instalados no sistema via pkexec (com autorização): `zsh`,
     `zsh-syntax-highlighting`, `zsh-completions`.
@@ -353,6 +356,12 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `shell.json`, plugin `rnicola.idle` e helper `omarchy-idle-blank` linkados
   no sistema; `omarchy toggle idle allow-idle` aplicado (Stay Awake desligado).
   O clone do plugin vive no próprio Dotfiles, sem instalação extra.
+- **qBittorrent permanente (2026-12-20):** instalado e testado no desktop
+  (`qbittorrent 5.3.1-1` + `libtorrent-rasterbar`, via `extra`); confirmado
+  como permanente pelo usuário e registrado na lista de apps acima. A etapa
+  `apps` do `rn-setup` ainda não foi codificada — até lá, vale o registro
+  nesta skill como manifesto provisório (reproduzir com
+  `omarchy pkg add qbittorrent`).
 
 ## Notas técnicas úteis
 
