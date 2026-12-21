@@ -21,7 +21,10 @@ Item {
   readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})
   readonly property string position: DockModel.normalizePosition(dockConfig.position)
   readonly property bool vertical: DockModel.isVertical(position)
-  readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
+  // A third-party clone gets a facade shell without shellConfig (only the
+  // stock dock sees the real shell), so dockConfig is {} and normalize would
+  // default to first-app. No shell config exposed -> off.
+  readonly property string visibility: (shell && shell.shellConfig && shell.shellConfig.dock) ? DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide) : "off"
   // Auto unless set to glassy or none, or turned on or off as the
   // backdrop it used to be.
   readonly property string background: dockConfig.background || (dockConfig.backdrop === false ? "none" : dockConfig.backdrop === true ? "glassy" : "auto")
