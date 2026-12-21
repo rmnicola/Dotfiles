@@ -2,3 +2,6 @@
 # One desktop id per line (e.g. firefox, org.telegram.desktop).
 # Right-click an app in the launcher > Hide adds it here.
 # Run `omarchy-launcher-hide --unhide <desktop-id>` to show it again.
+org.openrgb.OpenRGB
+The Blood of Dawnwalker
+fcitx5-configtool
