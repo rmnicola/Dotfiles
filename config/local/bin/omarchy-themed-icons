@@ -1,26 +1,36 @@
 #!/usr/bin/env python3
-"""Recolor app icons to follow the current Omarchy theme (XDG paths).
+"""Recolor launcher app icons to follow the current Omarchy theme.
 
-For each target app icon (SVG in ~/.local/share/icons/hicolor/scalable/apps/),
-keep a pristine `.orig` copy on first run, then map every source color:
-the most saturated parts take the theme accent, the rest follow a
-luminance ramp between the theme's deep background and foreground.
-Runs from the theme-set hook; safe to run manually anytime.
+Scans every .desktop entry, resolves its icon, and themes the ones that
+are still full-color logos: saturated parts take the theme accent, the
+rest follow a luminance ramp between theme foreground/background.
+Already-monochrome (themed) icons, symbolic icons, and artwork
+(Steam game covers, pengvin) are skipped. Pristine sources are kept as
+`<name>.<ext>.orig` next to the themed copies, so every theme switch
+regenerates from the original colors. XDG paths only.
 """
 
+import colorsys
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 def xdg(name, default):
     return Path(os.environ.get(name, Path.home() / default))
 
 STATE_HOME = xdg("XDG_STATE_HOME", ".local/state")
 DATA_HOME = xdg("XDG_DATA_HOME", ".local/share")
-ICONS_DIR = DATA_HOME / "icons/hicolor/scalable/apps"
-TARGETS = ["zapfast", "io.github.yapfast.Yapfast"]
+CONFIG_HOME = xdg("XDG_CONFIG_HOME", ".config")
+USER_ICONS = DATA_HOME / "icons/hicolor"
+SKIP_PREFIXES = ("steam_icon_", "pengvin")
+SIZES = [256, 128, 64, 48, 32, 24, 16]
 
 
 def load_colors():
@@ -30,10 +40,14 @@ def load_colors():
     except OSError:
         return None
     colors = {}
+    mode = "dark"
     for line in text.splitlines():
         m = re.match(r'\s*(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', line)
         if m:
             colors[m.group(1)] = m.group(2).lower()
+        elif re.match(r'\s*mode\s*=\s*"light"', line):
+            mode = "light"
+    colors["mode"] = mode
     return colors or None
 
 
@@ -61,19 +75,29 @@ def saturation(h):
     return 0.0 if mx == 0 else (mx - mn) / mx
 
 
-def themed_svg(svg, colors):
-    dark = colors.get("mode") != "light" if "mode" in colors else True
-    fg = colors.get("foreground", "#ffffff" if dark else "#111318")
+def palette(colors):
+    dark = colors.get("mode") != "light"
     bg = colors.get("background", "#1e1e2e" if dark else "#ffffff")
+    fg = colors.get("foreground", "#ffffff" if dark else "#111318")
     deep = colors.get("darker_background", mix(bg, "#000000" if dark else fg, 0.45))
     accent = colors.get("accent", "#5865f2")
+    return fg, deep, accent
 
+
+def map_color(base, lo, hi, fg, deep, accent):
+    lum = luminance(base)
+    t = 0.5 if hi == lo else (lum - lo) / (hi - lo)
+    ramp = mix(fg, deep, t)
+    return mix(ramp, accent, saturation(base) * 0.85)
+
+
+def theme_svg(svg, colors):
+    fg, deep, accent = palette(colors)
     found = {}
     for m in re.finditer(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}|[0-9a-fA-F]{3})\b", svg):
-        raw = m.group(0).lower()
-        found[raw] = m.group(1)
+        found[m.group(0).lower()] = m.group(1)
     if not found:
-        return svg
+        return svg, False
 
     def base6(raw):
         h = raw[1:]
@@ -82,19 +106,16 @@ def themed_svg(svg, colors):
         return "#" + h[:6], h[6:]
 
     bases = sorted({base6(r)[0] for r in found})
+    if max(saturation(b) for b in bases) <= 0.35:
+        return svg, False
     lums = [luminance(b) for b in bases]
     lo, hi = min(lums), max(lums)
 
     mapping = {}
     for raw in found:
         base, alpha = base6(raw)
-        lum = luminance(base)
-        t = 0.5 if hi == lo else (lum - lo) / (hi - lo)
-        ramp = mix(fg, deep, t)  # bright source -> deep, dark source -> fg
-        out = mix(ramp, accent, saturation(base) * 0.85)
-        mapping[raw] = out + alpha
+        mapping[raw] = map_color(base, lo, hi, fg, deep, accent) + alpha
 
-    # Replace via placeholders so mappings cannot cascade into each other.
     result = svg
     placeholders = {}
     for i, (src, dst) in enumerate(sorted(mapping.items(), key=lambda kv: -len(kv[0]))):
@@ -103,7 +124,74 @@ def themed_svg(svg, colors):
         result = re.sub(re.escape(src), ph, result, flags=re.I)
     for ph, dst in placeholders.items():
         result = result.replace(ph, dst)
-    return result
+    return result, True
+
+
+def theme_png(src_path, out_path, colors):
+    fg, deep, accent = palette(colors)
+    im = Image.open(src_path).convert("RGBA")
+    small = im.resize((64, 64))
+    px = [p for p in (small.get_flattened_data() if hasattr(small, 'get_flattened_data') else small.getdata()) if p[3] > 10]
+    if not px:
+        return False
+    sats = [colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[1] for r, g, b, a in px]
+    if sum(1 for s in sats if s > 0.35) / len(sats) <= 0.05:
+        return False
+    lums = [0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b, a in px]
+    lo, hi = min(lums), max(lums)
+    out = im.resize((256, 256))
+    data = []
+    for r, g, b, a in (out.get_flattened_data() if hasattr(out, 'get_flattened_data') else out.getdata()):
+        if a == 0:
+            data.append((r, g, b, a))
+            continue
+        base = hx(r, g, b)
+        lum = luminance(base)
+        t = 0.5 if hi == lo else (lum - lo) / (hi - lo)
+        ramp = mix(fg, deep, t)
+        mapped = mix(ramp, accent, saturation(base) * 0.85)
+        mr, mg, mb = rgb(mapped)
+        data.append((mr, mg, mb, a))
+    out.putdata(data)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(out_path)
+    for size in SIZES:
+        if size == 256:
+            continue
+        d = USER_ICONS / f"{size}x{size}" / "apps"
+        d.mkdir(parents=True, exist_ok=True)
+        out.resize((size, size)).save(d / out_path.name)
+    return True
+
+
+def resolve_icon(name):
+    if "/" in name:
+        p = Path(name)
+        return p if p.exists() else None
+    for base in (USER_ICONS, Path("/usr/share/icons/hicolor"), Path("/usr/share/pixmaps")):
+        for pat in (f"scalable/apps/{name}.svg", f"256x256/apps/{name}.png",
+                    f"128x128/apps/{name}.png", f"64x64/apps/{name}.png",
+                    f"48x48/apps/{name}.png", f"{name}.png", f"{name}.svg"):
+            p = base / pat
+            if p.exists():
+                return p
+    return None
+
+
+def desktop_icons():
+    seen = {}
+    for d in (DATA_HOME / "applications", Path("/usr/share/applications")):
+        if not d.exists():
+            continue
+        for f in sorted(d.glob("*.desktop")):
+            icon = None
+            for line in f.read_text(errors="ignore").splitlines():
+                if line.startswith("Icon="):
+                    icon = line[5:].strip()
+                    break
+            if icon and icon not in seen:
+                seen[icon] = f.name
+    return seen
 
 
 def main():
@@ -111,30 +199,43 @@ def main():
     if not colors:
         print("omarchy-themed-icons: colors.toml nao encontrado", file=sys.stderr)
         return 1
-    # mode lives on its own line in colors.toml (not a color): read it too.
-    try:
-        text = (STATE_HOME / "omarchy/current/theme/colors.toml").read_text()
-        if re.search(r'\bmode\s*=\s*"light"', text):
-            colors["mode"] = "light"
-    except OSError:
-        pass
 
-    for name in TARGETS:
-        svg_path = ICONS_DIR / f"{name}.svg"
-        orig_path = ICONS_DIR / f"{name}.svg.orig"
-        if not svg_path.exists() and not orig_path.exists():
-            print(f"omarchy-themed-icons: {name}.svg nao instalado, pulando", file=sys.stderr)
+    themed = []
+    for icon_name in sorted(desktop_icons()):
+        if any(icon_name.startswith(p) for p in SKIP_PREFIXES):
             continue
-        if not orig_path.exists():
-            orig_path.write_bytes(svg_path.read_bytes())
-        svg = orig_path.read_text()
-        svg_path.write_text(themed_svg(svg, colors))
-        print(f"omarchy-themed-icons: {name} recoloreado")
+        if "symbolic" in icon_name:
+            continue
+        src = resolve_icon(icon_name)
+        if src is None or "symbolic" in str(src):
+            continue
 
-    cache = DATA_HOME / "icons/hicolor"
+        if src.suffix == ".svg":
+            out = USER_ICONS / "scalable/apps" / f"{icon_name}.svg"
+            orig = USER_ICONS / "scalable/apps" / f"{icon_name}.svg.orig"
+            source = orig if orig.exists() else src
+            new_svg, changed = theme_svg(source.read_text(errors="ignore"), colors)
+            if not changed:
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if not orig.exists():
+                orig.write_bytes(source.read_bytes())
+            out.write_text(new_svg)
+            themed.append(icon_name)
+        elif src.suffix == ".png" and Image is not None:
+            out = USER_ICONS / "256x256/apps" / f"{icon_name}.png"
+            orig = USER_ICONS / "256x256/apps" / f"{icon_name}.png.orig"
+            source = orig if orig.exists() else src
+            if theme_png(source, out, colors):
+                if not orig.exists():
+                    orig.write_bytes(source.read_bytes())
+                themed.append(icon_name)
+
+    cache = USER_ICONS
     if cache.exists():
-        subprocess.run(["gtk-update-icon-cache", "-f", str(cache)],
-                       capture_output=True)
+        subprocess.run(["gtk-update-icon-cache", "-f", str(cache)], capture_output=True)
+    for name in themed:
+        print(f"omarchy-themed-icons: {name} recoloreado")
     return 0
 
 
