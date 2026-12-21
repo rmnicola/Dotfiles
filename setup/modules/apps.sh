@@ -12,7 +12,8 @@
 # "System theme — auto" follows the GNOME light/dark scheme, which Omarchy
 # flips on every theme-set (omarchy-theme-set-gnome). Palette colors have no
 # clean path on FF release (userchrome.css does not load on 162 and unsigned
-# theme .xpi files are deleted at startup — tested 2026-12-21).
+# theme .xpi files are deleted at startup — tested 2026-12-21). Profiles
+# stay XDG via MOZ_LEGACY_PROFILES=0 in uwsm/env.d/20-user.
 
 APPS_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rn-setup/apps"
 
