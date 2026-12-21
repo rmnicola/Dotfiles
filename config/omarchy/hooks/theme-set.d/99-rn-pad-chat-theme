@@ -4,7 +4,8 @@
 #   Yapfast does not watch layout.json, so when it is running we restart it
 #   (session is restored on relaunch) to apply the new theme live.
 # - ZapFast (WhatsApp): ensure settings theme="system" (fastframe derives
-#   its palette from the Omarchy colors.toml by itself).
+#   its palette from the Omarchy colors.toml by itself) and notifications
+#   off (system rule; the rnicola.notifications clone drops them anyway).
 # Runs on every theme change via Omarchy's theme-set hooks.
 set -u
 
@@ -177,8 +178,12 @@ settings_path = config_home / "zapfast/settings.json"
 if settings_path.exists():
     try:
         settings = json.loads(settings_path.read_text())
-        if settings.get("theme") != "system":
-            settings["theme"] = "system"
+        changed = False
+        for key, val in (("theme", "system"), ("notifications", False), ("notification_content", False)):
+            if settings.get(key) != val:
+                settings[key] = val
+                changed = True
+        if changed:
             settings_path.write_text(json.dumps(settings, indent=2) + "\n")
     except Exception:
         pass
