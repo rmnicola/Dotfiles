@@ -1,10 +1,26 @@
 #!/usr/bin/env bash
 # Generate chat-app themes from the current Omarchy palette (XDG paths):
-# - Yapfast (Discord): custom theme entry in layout.json (accent-derived)
+# - Yapfast (Discord): custom theme entry in layout.json (accent-derived).
+#   Yapfast does not watch layout.json, so when it is running we restart it
+#   (session is restored on relaunch) to apply the new theme live.
 # - ZapFast (WhatsApp): ensure settings theme="system" (fastframe derives
-#   its palette from the Omarchy colors.toml by itself)
+#   its palette from the Omarchy colors.toml by itself).
 # Runs on every theme change via Omarchy's theme-set hooks.
 set -u
+
+YAP_PID=$(pgrep -x yapfast | head -1 || true)
+PREVIEW_FLAG=""
+if [[ -n $YAP_PID ]]; then
+  if tr '\0' ' ' <"/proc/$YAP_PID/cmdline" 2>/dev/null | grep -q -- '--preview'; then
+    PREVIEW_FLAG="--preview"
+  fi
+  kill "$YAP_PID" 2>/dev/null || true
+  for _ in $(seq 1 30); do
+    kill -0 "$YAP_PID" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -9 "$YAP_PID" 2>/dev/null || true
+fi
 
 python3 - <<'PY'
 import json
@@ -51,6 +67,26 @@ def ink_on(h):
     r, g, b = [v / 255 for v in rgb(h)]
     lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
     return "#111318" if lum > 0.55 else "#f5f7fa"
+
+def luminance(h):
+    def f(c):
+        c = c / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = rgb(h)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+def contrast(a, b):
+    l1, l2 = luminance(a), luminance(b)
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+def ensure(color, grounds, toward, target=4.6):
+    c = color
+    for _ in range(40):
+        if all(contrast(c, g) >= target for g in grounds):
+            break
+        c = mix(c, toward, 0.12)
+    return c
 
 bg = colors.get("background", "#1e1e2e" if dark else "#ffffff")
 fg = colors.get("foreground", "#ffffff" if dark else "#111318")
@@ -103,6 +139,16 @@ yap_colours = {
     "avatar": mix(raised_c, bg, 0.5),
 }
 
+# Text-bearing tokens must stay readable on the main grounds (theme check
+# enforces 4.5:1); nudge them toward the foreground ink until they pass.
+grounds = [yap_colours["field"], yap_colours["chat"], yap_colours["sidebar"], yap_colours["panel"]]
+toward = fg if dark else "#000000"
+for tok in ("text", "secondary", "muted", "faint", "link"):
+    yap_colours[tok] = ensure(yap_colours[tok], grounds, toward)
+yap_colours["danger"] = ensure(yap_colours["danger"], [yap_colours["chat"], yap_colours["field"]], toward)
+yap_colours["on-accent"] = ink_on(yap_colours["accent"])
+yap_colours["on-danger"] = ink_on(yap_colours["danger"])
+
 # --- Yapfast: upsert custom theme in layout.json ---
 layout_path = data_home / "yapfast/layout.json"
 try:
@@ -137,3 +183,7 @@ if settings_path.exists():
     except Exception:
         pass
 PY
+
+if [[ -n $YAP_PID ]]; then
+  setsid yapfast $PREVIEW_FLAG >/dev/null 2>&1 </dev/null &
+fi
