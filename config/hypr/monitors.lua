@@ -52,6 +52,7 @@ hl.monitor({
   mode = "3840x2160@120",
   position = "auto",
   scale = 3,
+  disabled = true,
   bitdepth = 10,
   cm = "srgb",
 })

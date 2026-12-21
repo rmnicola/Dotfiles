@@ -110,17 +110,58 @@ def set_output_disabled(output, disabled):
     hyprctl("eval", expr)
 
 
+MONITORS_LUA = Path.home() / ".config/hypr/monitors.lua"
+
+
+def parse_tv_rule():
+    """Nominal TV config lives in Hyprland's monitors.lua (single source of
+    truth); the script only reads the mode/scale/bitdepth/cm from there."""
+    import re
+    try:
+        text = MONITORS_LUA.read_text()
+    except OSError:
+        return {}
+    for block in re.findall(r"hl\.monitor\(\{(.*?)\}\)", text, re.S):
+        if "LG TV" not in block and "HDMI" not in block:
+            continue
+        params = {}
+        m = re.search(r'mode\s*=\s*"([^"]+)"', block)
+        if m:
+            params["mode"] = m.group(1)
+        m = re.search(r"scale\s*=\s*([0-9.]+)", block)
+        if m:
+            params["scale"] = float(m.group(1))
+        m = re.search(r"bitdepth\s*=\s*(\d+)", block)
+        if m:
+            params["bitdepth"] = int(m.group(1))
+        m = re.search(r'cm\s*=\s*"([^"]+)"', block)
+        if m:
+            params["cm"] = m.group(1)
+        if params:
+            return params
+    return {}
+
+
 def enable_output(cfg, output):
     present, active = output_state(output)
     if not present:
         fail(f"saida ({output}) nao aparece no Hyprland")
     if not active:
-        # Resolution/scale come from Hyprland's own config (monitors.lua +
-        # panel settings). Bit depth is re-asserted here because the panel
-        # reapply drops it back to 8-bit on enable/reload.
+        # Resolution/scale/bitdepth come from Hyprland's own nominal config
+        # (monitors.lua, read by parse_tv_rule for the TV); the panel reapply
+        # drops bitdepth to 8-bit on enable/reload, so it is re-asserted.
         extra = ""
-        if cfg.get("bitdepth"):
-            extra = f', bitdepth = {int(cfg["bitdepth"])}, cm = "{cfg.get("cm", "srgb")}"'
+        rule = parse_tv_rule() if output == resolve_outputs()[1] else {}
+        mode = rule.get("mode")
+        scale = rule.get("scale")
+        bitdepth = rule.get("bitdepth", cfg.get("bitdepth"))
+        cm = rule.get("cm", cfg.get("cm", "srgb"))
+        if mode:
+            extra += f', mode = "{mode}"'
+        if scale:
+            extra += f', scale = {scale:g}'
+        if bitdepth:
+            extra += f', bitdepth = {int(bitdepth)}, cm = "{cm}"'
         expr = f'hl.monitor({{ output = "{output}", disabled = false{extra} }})'
         hyprctl("eval", expr)
         if not wait_output_state(output, True, 5):
