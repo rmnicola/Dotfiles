@@ -268,6 +268,21 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   dongle. Regra não cobre Bluetooth/cabo com outro VID:PID nem acordar só a
   tela do screensaver nativo via gamepad (botão de controle provavelmente não
   conta como teclado/mouse no Hyprland).
+- **Dongle Bluetooth Realtek `0bda:a729` (desktop, 2026-12-22):** o firmware
+  padrão `0xdfc6d922` (`linux-firmware-realtek`) quebra ao escanear:
+  `command 0x2005/0x2041 tx timeout`, `Opcode ... failed: -110`, loop de
+  `Resetting usb device`. Testado sem sucesso: autosuspend desligado
+  (`power/control=on`) e `Privacy = off` no BlueZ. **Fix aplicado:** firmware
+  novo RTL8761BU `0xddd5c761` (extraído do driver Windows WHQL 1.9.1038.3023,
+  repo `yurinogueira/rtl8761bu-firmware`) em
+  `/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin` (override do kernel;
+  `btusb` recarregado). Depois disso o scan funciona sem resets (achou ~16
+  dispositivos; `omarchy bluetooth scan` OK; `Privacy = device` restaurado,
+  `power/control=auto`). O dongle é o default (`8C:88:4B:07:5C:40`); o
+  onboard MediaTek `13d3:3563` (`34:6F:24:E5:4A:BE`) segue como alternativa.
+  Reproduzível via AUR `rtl8761bu-firmware` (instala em
+  `/usr/lib/firmware/updates/rtl_bt/`) — **ainda não instalado como pacote**,
+  override manual ativo; validar persistência após reboot.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
