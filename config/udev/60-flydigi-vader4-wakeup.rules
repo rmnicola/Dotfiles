@@ -1,0 +1,3 @@
+# Flydigi Vader 4 Pro USB receiver: allow wake from suspend.
+# Matches only this receiver (Cypress 04b4:2412), whatever USB port it is in.
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="2412", ATTR{power/wakeup}="enabled"

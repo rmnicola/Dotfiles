@@ -254,6 +254,20 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
     `o.window("gamescope", { idle_inhibit = "fullscreen" })`, para o idle
     nativo não interromper Steam/gamescope fullscreen. `hyprctl configerrors`
     ok; validar em jogo real depois de 15 min.
+- **Vader 4 Pro acordar da suspensão (desktop, 2026-12-22):** receptor USB
+  identificado como `04b4:2412 Flydigi VADER4` (Cypress; 4 interfaces HID,
+  `bmAttributes 0xa0` = Remote Wakeup), em `3-2`. Regra udev reproduzível em
+  `config/udev/60-flydigi-vader4-wakeup.rules`, instalada em
+  `/etc/udev/rules.d/60-flydigi-vader4-wakeup.rules` (pkexec autorizado):
+  casa só esse VID:PID (`04b4:2412`) em qualquer porta USB; `3-2/power/wakeup`
+  está `enabled`; `XHC0` enabled no ACPI. Instalar em máquina nova:
+  `sudo install -Dm644 config/udev/60-flydigi-vader4-wakeup.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules`
+  (+ `udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=04b4 --attr-match=idProduct=2412`).
+  **Ainda não testado** (usuário pediu para não suspender ainda): testar
+  `systemctl suspend` + botão; se não acordar, checar ErP/BIOS e firmware do
+  dongle. Regra não cobre Bluetooth/cabo com outro VID:PID nem acordar só a
+  tela do screensaver nativo via gamepad (botão de controle provavelmente não
+  conta como teclado/mouse no Hyprland).
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
