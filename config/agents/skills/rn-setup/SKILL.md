@@ -283,6 +283,16 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   Reproduzível via AUR `rtl8761bu-firmware` (instala em
   `/usr/lib/firmware/updates/rtl_bt/`) — **ainda não instalado como pacote**,
   override manual ativo; validar persistência após reboot.
+  O bar/Quickshell usa `Bluetooth.defaultAdapter` = primeiro adaptador
+  adicionado (`hci0` = MediaTek), enquanto `bluetoothctl`/`omarchy bluetooth`
+  usavam o Realtek como default; por isso o painel achava o fone (HUAWEI
+  FreeClip 2, `C0:DA:5E:38:FE:52`) no MediaTek mas o Pair via CLI falhava (device
+  não existia no Realtek). Solução aplicada: regra udev
+  `/etc/udev/rules.d/60-disable-onboard-bluetooth.rules` com
+  `ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="13d3", ATTR{idProduct}=="3563", ATTR{authorized}="0"`
+  (mais `echo 0 > /sys/bus/usb/devices/1-5/authorized`); agora só existe o
+  Realtek como controlador (hci4), painel e CLI alinhados. Reproduzir em
+  máquina nova com o arquivo versionado em `config/udev/60-disable-onboard-bluetooth.rules`.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
