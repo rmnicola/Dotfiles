@@ -263,11 +263,16 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   está `enabled`; `XHC0` enabled no ACPI. Instalar em máquina nova:
   `sudo install -Dm644 config/udev/60-flydigi-vader4-wakeup.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules`
   (+ `udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=04b4 --attr-match=idProduct=2412`).
-  **Ainda não testado** (usuário pediu para não suspender ainda): testar
-  `systemctl suspend` + botão; se não acordar, checar ErP/BIOS e firmware do
-  dongle. Regra não cobre Bluetooth/cabo com outro VID:PID nem acordar só a
-  tela do screensaver nativo via gamepad (botão de controle provavelmente não
-  conta como teclado/mouse no Hyprland).
+  **Testado em 2026-12-22 (suspend `deep`, 37 s):** com `wakeup=enabled`,
+  `power/control=on`, XHC0 e PTXH habilitados, o botão do Vader **não acordou**
+  o PC; o teclado (dongle `36b0:3002`) acordou (mouse `373b:10c9` deve
+  acordar também). Não houve evento de wake do `3-2`; provável limitação de
+  firmware do controle/dongle (o descritor declara Remote Wakeup, mas não
+  gera o sinal). Regra fica inofensiva no hardware module; testar se o botão
+  central/Flydigi ou outro modo (cabo/Bluetooth) muda algo. Não cobre acordar
+  só a tela do screensaver nativo via gamepad.
+  Durante o mesmo suspend/resume funcionou: Realtek recarregou
+  `0xddd5c761`, FreeClip 2 reconectou sozinho e continuou sink padrão.
 - **Dongle Bluetooth Realtek `0bda:a729` (desktop, 2026-12-22):** o firmware
   padrão `0xdfc6d922` (`linux-firmware-realtek`) quebra ao escanear:
   `command 0x2005/0x2041 tx timeout`, `Opcode ... failed: -110`, loop de
