@@ -10,11 +10,9 @@ agents/skills/rn-setup      .gemini/config/skills/rn-setup
 agents/skills/rn-setup      .hermes/skills/rn-setup
 applications/steam.desktop  .local/share/applications/steam.desktop
 omarchy/shell.json          .config/omarchy/shell.json
-omarchy/plugins/rnicola.idle .config/omarchy/plugins/rnicola.idle
 omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 omarchy/plugins/rnicola.dock .config/omarchy/plugins/rnicola.dock
 omarchy/launcher.hides      .config/omarchy/launcher.hides
-local/bin/omarchy-idle-blank .local/bin/omarchy-idle-blank
 local/bin/omarchy-launcher-hide .local/bin/omarchy-launcher-hide
 foot/foot.ini             .config/foot/foot.ini
 rn-pad/config.json          .config/rn-pad/config.json
@@ -30,3 +28,5 @@ hypr/bindings.lua           .config/hypr/bindings.lua
 omarchy/hooks/theme-set.d/99-rn-pad-chat-theme .config/omarchy/hooks/theme-set.d/99-rn-pad-chat-theme
 local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 omarchy/hooks/theme-set.d/98-app-icons .config/omarchy/hooks/theme-set.d/98-app-icons
+hypr/hyprland.lua           .config/hypr/hyprland.lua
+hypr/apps.lua               .config/hypr/apps.lua
