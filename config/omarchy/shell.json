@@ -18,6 +18,8 @@
       ],
       "centerEnd": [
         {
+          "hoverReveal": true,
+          "id": "omarchy.elsewhen",
           "cities": [
             {
               "name": "Sao Paulo",
@@ -39,9 +41,7 @@
               "name": "Los Angeles",
               "zone": "America/Los_Angeles"
             }
-          ],
-          "hoverReveal": true,
-          "id": "omarchy.elsewhen"
+          ]
         },
         {
           "hoverReveal": true,
@@ -100,11 +100,9 @@
     "position": "right"
   },
   "cloneSourceRestores": [
-    "rnicola.idle",
     "rnicola.dock"
   ],
   "disabledPlugins": [
-    "omarchy.idle",
     "omarchy.dock"
   ],
   "dock": {
@@ -127,9 +125,6 @@
     "screensaver": 900
   },
   "plugins": [
-    {
-      "id": "rnicola.idle"
-    },
     {
       "id": "rnicola.dock"
     }

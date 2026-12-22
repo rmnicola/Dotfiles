@@ -233,31 +233,27 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   Troca de hooks perde `omarchy-splash` (usa Plymouth) e possivelmente os hooks
   busybox `omarchy-snapshot-overlay`/`omarchy-restore` — validar antes.
 
-- **Descanso de tela OLED (desktop, 2026-12-20):** com 2 monitores OLED, após
-  **15 min (900 s)** de inatividade as telas desligam via **DPMS** (tela preta
-  de verdade, sem screensaver animado) e **sem lock/senha** (`idle.lock: 0`);
-  qualquer tecla/mouse religa e volta a trabalhar. O idle do Omarchy não
-  suspende o PC; o toggle **Stay Awake** (`Super+Ctrl+I` / ícone da caneca)
-  desliga todo o idle e deve ficar desligado. Implementação reproduzível no
-  Dotfiles:
-  - `config/omarchy/shell.json` → `~/.config/omarchy/shell.json` com
-    `idle.screensaver: 900`, `idle.lock: 0`.
-  - Clone do serviço `omarchy.idle` em `config/omarchy/plugins/rnicola.idle`
-    (→ `~/.config/omarchy/plugins/rnicola.idle`); `Service.qml` chama
-    `~/.local/bin/omarchy-idle-blank` no lugar de `omarchy-launch-screensaver`.
-  - `config/local/bin/omarchy-idle-blank` → `~/.local/bin/omarchy-idle-blank`:
-    respeita `omarchy toggle screensaver`, roda `omarchy-brightness-display off`
-    e fica vivo com `argv[0]` `/usr/lib/omarchy-screensaver/omarchy-screensaver`
-    para o `pkill` do serviço de idle encerrar no retorno; `omarchy-system-wake`
-    + `key_press_enables_dpms`/`mouse_move_enables_dpms` religam o DPMS.
-  - Inibidores preservados: D-Bus `org.freedesktop.ScreenSaver` (navegadores/
-    players; YouTube tocando inibe, música de fundo não) e
-    `idle_inhibit = "fullscreen"` do Hyprland (jogos fullscreen).
-  - Testado: helper desliga DPMS (`false`), o processo mimic é morto pelo
-    `pkill` e `omarchy-system-wake` religa (`true`); serviço `rnicola.idle`
-    ativo com `enabled: true`, `stayAwake: false`, `screensaver: 900`,
-    `lock: 0`. **Pendente:** validar o ciclo completo de 15 min sem input e o
-    `idle_inhibit` de jogos via Steam/gamescope (janela gamescope fullscreen).
+- **Idle/descanso nativo (desktop, atualizado 2026-12-22):** a tentativa de
+  idle OLED com clone `rnicola.idle` + helper `omarchy-idle-blank` (DPMS preto
+  sem lock) foi **removida a pedido do usuário**: ficou horrorosa e apagava a
+  tela jogando (Steam/gamescope fullscreen não carrega a tag `game`). **Não
+  usar script/clone de idle.** Estado atual, só com o idle nativo do Omarchy:
+  - `config/omarchy/shell.json` → `~/.config/omarchy/shell.json`:
+    `idle.screensaver: 900`, `idle.lock: 0`; plugin original `omarchy.idle`
+    restaurado (sem clone/disable).
+  - Depois de 15 min sem input aparece o screensaver **animado nativo** do
+    Omarchy, sem lock/senha; qualquer input volta. Não existe opção nativa de
+    "tela preta/DPMS sem lock" — isso exigiria outro daemon/configuração.
+  - O toggle **Stay Awake** (`Super+Ctrl+I` / caneca) desliga todo o idle
+    nativo e continua disponível; atualmente desligado (`stayAwake: false`).
+  - Inibidores nativos preservados: D-Bus `org.freedesktop.ScreenSaver`
+    (navegadores/players; YouTube tocando inibe, música de fundo não) e
+    `idle_inhibit = "fullscreen"` do Hyprland para jogos fullscreen.
+  - Regra Hyprland em `config/hypr/apps.lua` (→ `~/.config/hypr/apps.lua`),
+    carregada por `config/hypr/hyprland.lua` (`require("hypr.apps")`):
+    `o.window("gamescope", { idle_inhibit = "fullscreen" })`, para o idle
+    nativo não interromper Steam/gamescope fullscreen. `hyprctl configerrors`
+    ok; validar em jogo real depois de 15 min.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
@@ -352,10 +348,10 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   589,92 MiB); `verify_cleanup` ok.
 - O módulo `cleanup` é o primeiro na ordem padrão do `setup.sh`:
   `cleanup`, `links`, `zsh`, `verify`.
-- Idle OLED (15 min, DPMS off, sem lock) aplicado via `./setup.sh --only links`:
-  `shell.json`, plugin `rnicola.idle` e helper `omarchy-idle-blank` linkados
-  no sistema; `omarchy toggle idle allow-idle` aplicado (Stay Awake desligado).
-  O clone do plugin vive no próprio Dotfiles, sem instalação extra.
+- Idle: clone `rnicola.idle` e helper `omarchy-idle-blank` **removidos** do
+  sistema e do Dotfiles em 2026-12-22; `omarchy.idle` original ativo com
+  `screensaver: 900`, `lock: 0` e Stay Awake desligado. Regras Hyprland
+  `hypr/apps.lua` + `hypr/hyprland.lua` linkadas (gamescope inibe idle).
 - **qBittorrent permanente (2026-12-20):** instalado e testado no desktop
   (`qbittorrent 5.3.1-1` + `libtorrent-rasterbar`, via `extra`); confirmado
   como permanente pelo usuário e registrado na lista de apps acima. A etapa
