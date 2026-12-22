@@ -19,10 +19,10 @@ Usage: ./setup.sh [options]
 
 Options:
   --dry-run           Show what would change without modifying the system
-  --only <modules>    Comma-separated modules to run: cleanup,links,apps,zsh,verify
+  --only <modules>    Comma-separated modules to run: hardware,cleanup,links,apps,zsh,verify
   -h, --help          Show this help
 
-Default: cleanup, apps, links, zsh, verify (verify is skipped in --dry-run).
+Default: hardware, cleanup, apps, links, zsh, verify (verify is skipped in --dry-run).
 EOF
 }
 
@@ -62,14 +62,14 @@ done
 if ((only_mode == 1)); then
   modules=("${only_modules[@]}")
 elif [[ "$DRY_RUN" == 1 ]]; then
-  modules=(cleanup apps links zsh)
+  modules=(hardware cleanup apps links zsh)
 else
-  modules=(cleanup apps links zsh verify)
+  modules=(hardware cleanup apps links zsh verify)
 fi
 
 for module in "${modules[@]}"; do
   case "$module" in
-    cleanup|links|apps|zsh|verify) ;;
+    hardware|cleanup|links|apps|zsh|verify) ;;
     *)
       echo "error: unknown module: $module" >&2
       exit 2
@@ -79,6 +79,8 @@ done
 
 # shellcheck source=setup/lib.sh
 source "$REPO_ROOT/setup/lib.sh"
+# shellcheck source=setup/modules/hardware.sh
+source "$REPO_ROOT/setup/modules/hardware.sh"
 # shellcheck source=setup/modules/cleanup.sh
 source "$REPO_ROOT/setup/modules/cleanup.sh"
 # shellcheck source=setup/modules/links.sh
@@ -92,6 +94,7 @@ source "$REPO_ROOT/setup/verify.sh"
 
 for module in "${modules[@]}"; do
   case "$module" in
+    hardware) module_hardware ;;
     cleanup) module_cleanup ;;
     links) module_links ;;
     apps) module_apps ;;
