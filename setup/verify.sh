@@ -40,6 +40,7 @@ verify_xdg() {
 verify_all() {
   local failed=0
 
+  verify_hardware || failed=1
   verify_cleanup || failed=1
   verify_links || failed=1
   verify_apps || failed=1

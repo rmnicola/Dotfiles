@@ -322,6 +322,28 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   mesmo `MenuRow` dos demais. A busca/menu `Super+Space` (plugin
   `omarchy.menu`) continua usando o `AppLibrary` do sistema e não aplica essa
   lista; só o grid do launcher.
+- **Etapa `hardware` no setup (desktop, 2026-12-22):** `setup/modules/hardware.sh`
+  (primeiro módulo do `./setup.sh`, antes de `cleanup/apps/links/zsh/verify`)
+  instala, de forma idempotente e sem root quando já está igual:
+  - firmware novo RTL8761BU `0xddd5c761` em
+    `/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin` (arquivo versionado em
+    `config/hardware/firmware/rtl8761bu_fw.bin`, sha256
+    `f48cf7124028206bb049740cd4cb0c63c5ad6315febec19f5cf248138b663a47`,
+    `LICENSE.rtl8761bu-firmware` junto; origem
+    `github.com/yurinogueira/rtl8761bu-firmware`);
+  - `config/udev/60-disable-onboard-bluetooth.rules` →
+    `/etc/udev/rules.d/` (desabilita o MediaTek onboard `13d3:3563`);
+  - `config/udev/60-flydigi-vader4-wakeup.rules` →
+    `/etc/udev/rules.d/` (wakeup do receptor Vader `04b4:2412`).
+  Quando algum arquivo muda, recarrega udev e `btusb` via root (`run_root`);
+  `verify_hardware` checa os arquivos e, na máquina real, `13d3:3563`
+  `authorized=0` e firmware `0xddd5c761` no log do boot. Testes: `tests/run.sh`
+  inclui `hardware module installs firmware and udev rules` (em
+  `OMARCHY_SETUP_SYSTEM_ROOT` temporário; dry-run não instala).
+  Pareamento/confiança do fone (ex.: HUAWEI FreeClip 2
+  `C0:DA:5E:38:FE:52`, AAC/A2DP, auto-connect) fica no bond do BlueZ em
+  `/var/lib/bluetooth` e é feito uma vez pelo painel/`omarchy bluetooth pair`,
+  não vai para o Dotfiles.
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
   e trazendo só o que fizer falta da config antiga.
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o

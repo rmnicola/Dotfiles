@@ -192,6 +192,38 @@ test_cleanup_desktop_files() {
   [[ ! -e "$apps/Basecamp.desktop" ]] || fail_test "second cleanup did not remove launcher"
 }
 
+test_hardware_module() {
+  local tmp root
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+  root="$tmp/root"
+
+  export HOME="$tmp/home"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=0
+  export OMARCHY_SETUP_SYSTEM_ROOT="$root"
+  mkdir -p -- "$HOME" "$root/etc/udev/rules.d" "$root/usr/lib/firmware/updates/rtl_bt"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/hardware.sh"
+  source "$REPO_ROOT/setup/verify.sh"
+
+  module_hardware >/dev/null
+  cmp -s "$REPO_ROOT/config/hardware/firmware/rtl8761bu_fw.bin" \
+    "$root/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin" \
+    || fail_test "hardware firmware not installed"
+  for rule in 60-disable-onboard-bluetooth.rules 60-flydigi-vader4-wakeup.rules; do
+    cmp -s "$REPO_ROOT/config/udev/$rule" "$root/etc/udev/rules.d/$rule" \
+      || fail_test "hardware udev rule not installed: $rule"
+  done
+  verify_hardware >/dev/null || fail_test "verify_hardware failed after install"
+
+  rm -- "$root/etc/udev/rules.d/60-disable-onboard-bluetooth.rules"
+  DRY_RUN=1 module_hardware >/dev/null
+  [[ ! -e "$root/etc/udev/rules.d/60-disable-onboard-bluetooth.rules" ]] \
+    || fail_test "dry-run installed hardware rule"
+}
+
 test_zsh_syntax() {
   local f
   if ! command -v zsh >/dev/null 2>&1; then
@@ -211,6 +243,7 @@ run_test "XDG home check" test_xdg_check
 run_test "managed zshenv block is idempotent" test_zshenv_block
 run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
 run_test "cleanup launchers removed selectively" test_cleanup_desktop_files
+run_test "hardware module installs firmware and udev rules" test_hardware_module
 run_test "zsh config syntax" test_zsh_syntax
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
