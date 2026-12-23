@@ -323,7 +323,7 @@ Item {
   }
   Process {
     id: screensaverStopProcess
-    command: ["pkill", "-f", "[/]rn-pad-rest$"]
+    command: ["pkill", "-f", "[/]rn-pad-rest$|[/]rest-shell"]
   }
   Process {
     id: lockProcess
