@@ -12,6 +12,7 @@ applications/steam.desktop  .local/share/applications/steam.desktop
 omarchy/shell.json          .config/omarchy/shell.json
 omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 omarchy/plugins/rnicola.dock .config/omarchy/plugins/rnicola.dock
+omarchy/plugins/rnicola.idle .config/omarchy/plugins/rnicola.idle
 omarchy/launcher.hides      .config/omarchy/launcher.hides
 local/bin/omarchy-launcher-hide .local/bin/omarchy-launcher-hide
 foot/foot.ini             .config/foot/foot.ini
