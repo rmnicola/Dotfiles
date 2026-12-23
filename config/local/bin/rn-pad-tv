@@ -34,6 +34,18 @@ def fail(msg):
     sys.exit(1)
 
 
+def notify(summary):
+    """Best-effort desktop notification; never fail the power action."""
+    for cmd in (["omarchy", "notification", "send", "--app-name", "rn-pad-tv", summary],
+                ["notify-send", "-a", "rn-pad-tv", summary]):
+        try:
+            subprocess.run(cmd, timeout=10, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=False)
+            return
+        except Exception:
+            continue
+
+
 def load_config():
     try:
         cfg = json.loads(CONFIG_PATH.read_text())
@@ -550,6 +562,7 @@ def smart_toggle(cfg):
         return
     if not tv_available(cfg):
         wake_on_lan(cfg)
+        notify("Ligando TV")
         # TV takes ~10-12s to boot webOS and expose HDMI/SSAP; wait the
         # requested 10s, then poll a conservative grace window.
         time.sleep(10)
@@ -565,6 +578,7 @@ def power_off(cfg):
         return
     ssap_turn_off(cfg)
     print(f"TV ({cfg['host']}) desligada via SSAP")
+    notify("Desligando TV")
 
 
 def power_toggle(cfg):
@@ -573,6 +587,7 @@ def power_toggle(cfg):
     else:
         wake_on_lan(cfg)
         print(f"Wake-on-LAN enviado para TV {cfg['host']} ({cfg['mac']})")
+        notify("Ligando TV")
 
 
 def main(argv):
@@ -597,8 +612,12 @@ def main(argv):
         elif cmd == "monitor":
             switch_to_monitor(cfg)
         elif cmd == "on":
-            wake_on_lan(cfg)
-            print(f"Wake-on-LAN enviado para TV {cfg['host']} ({cfg['mac']})")
+            if tv_reachable(cfg):
+                print(f"TV ({cfg['host']}) ja esta ligada")
+            else:
+                wake_on_lan(cfg)
+                print(f"Wake-on-LAN enviado para TV {cfg['host']} ({cfg['mac']})")
+                notify("Ligando TV")
         elif cmd == "off":
             power_off(cfg)
         elif cmd == "power":
