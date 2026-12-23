@@ -3,10 +3,11 @@ import Quickshell
 import Quickshell.Wayland
 
 // Rest mode surface: the current wallpaper itself (passed in as
-// REST_WALLPAPER by rn-pad-rest), oversized and drifting in a slow
-// pan + breathing zoom so no pixel ever sits still (OLED burn-in safe),
-// cursor blanked over the surface. Input wake-up lives in rn-pad-rest
-// (evdev), not here. Missing image falls back to plain black.
+// REST_WALLPAPER by rn-pad-rest) at ghost opacity over black — almost
+// nothing on screen, but just perceptible as "still on" — oversized and
+// drifting in a slow pan + breathing zoom so no pixel ever sits still
+// (OLED burn-in safe), cursor blanked over the surface. Input wake-up
+// lives in rn-pad-rest (evdev), not here. Missing image = plain black.
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -38,6 +39,7 @@ ShellRoot {
                     }
 
                     source: wallpaper
+                    opacity: 0.35
                     fillMode: Image.PreserveAspectCrop
                     smooth: true
                     cache: true
