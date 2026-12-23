@@ -38,14 +38,16 @@
           "leftctrl",
           "leftshift",
           "tab"
-        ]
+        ],
+        "on_release": true
       },
       "rb": {
         "type": "key",
         "keys": [
           "leftctrl",
           "tab"
-        ]
+        ],
+        "on_release": true
       },
       "back": {
         "type": "key",
@@ -181,8 +183,8 @@
       },
       "rest": {
         "buttons": [
-          704,
-          310
+          706,
+          317
         ],
         "command": [
           "rn-pad-rest"
