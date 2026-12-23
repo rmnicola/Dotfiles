@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Rest mode: black fullscreen with a small moving dot (for OLED panels).
+"""Rest mode: the current wallpaper, slowly drifting (for OLED panels).
 
-Shows a fullscreen black Quickshell surface with a tiny drifting dot so
-it is obvious the machine is alive and waiting. Wakes on the first real input
+Shows a fullscreen Quickshell surface with the current wallpaper panning
+and breathing very slowly, so no pixel sits still and it is obvious the
+machine is alive and waiting. Wakes on the first real input
 event readable via evdev — physical keyboard, mouse or gamepad (stick
 movement included). Releases and repeats are ignored, so the chord that
 started it does not wake it straight back up. Launched by an rn-pad chord.
@@ -67,8 +68,18 @@ def main():
          if os.path.isdir(c)),
         os.path.join(xdg, "rn-pad", "rest-shell"),
     )
+    # Current wallpaper (theme-set maintains this symlink); the surface
+    # drifts it slowly so no pixel sits still. Resolved fresh each launch.
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "state")
+    wallpaper = os.path.realpath(
+        os.path.join(state_home, "omarchy", "current", "background"))
+    env = dict(os.environ)
+    if os.path.isfile(wallpaper):
+        env["REST_WALLPAPER"] = wallpaper
     surface = subprocess.Popen(
         ["qs", "-p", qml_dir],
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
