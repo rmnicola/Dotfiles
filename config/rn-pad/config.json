@@ -9,7 +9,7 @@
       "a": {
         "type": "key",
         "keys": [
-          "enter"
+          "space"
         ]
       },
       "b": {
@@ -169,14 +169,34 @@
           "toggle"
         ]
       },
-      "tv_off": {
+      "tv_power": {
         "buttons": [
           704,
           317
         ],
         "command": [
           "rn-pad-tv",
-          "off"
+          "power"
+        ]
+      },
+      "rest": {
+        "buttons": [
+          704,
+          310
+        ],
+        "command": [
+          "rn-pad-rest"
+        ]
+      },
+      "enter_key": {
+        "buttons": [
+          311,
+          304
+        ],
+        "command": [
+          "wtype",
+          "-k",
+          "Return"
         ]
       },
       "theme_picker_left": {
