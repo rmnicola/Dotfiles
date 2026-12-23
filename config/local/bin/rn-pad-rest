@@ -52,12 +52,20 @@ def main():
     with open(pidfile, "w") as f:
         f.write(str(os.getpid()))
 
-    # Sibling QML surface (config/rn-pad/rest-shell/shell.qml in Dotfiles),
-    # resolved through this script's real location (the live ~/.local/bin
-    # copy is a symlink into the repo).
-    qml_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+    # QML surface: deployed path first (~/.config/rn-pad/rest-shell, linked
+    # by the setup), then relative to this script's real location in the
+    # Dotfiles repo (config/local/bin -> config/rn-pad/rest-shell).
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config")
+    repo_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.realpath(__file__)))),
         "rn-pad", "rest-shell",
+    )
+    qml_dir = next(
+        (c for c in (os.path.join(xdg, "rn-pad", "rest-shell"), repo_dir)
+         if os.path.isdir(c)),
+        os.path.join(xdg, "rn-pad", "rest-shell"),
     )
     surface = subprocess.Popen(
         ["qs", "-p", qml_dir],
