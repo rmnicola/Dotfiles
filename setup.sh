@@ -19,10 +19,10 @@ Usage: ./setup.sh [options]
 
 Options:
   --dry-run           Show what would change without modifying the system
-  --only <modules>    Comma-separated modules to run: hardware,cleanup,links,apps,aircon,zsh,verify
+  --only <modules>    Comma-separated modules to run: hardware,cleanup,links,apps,zsh,verify
   -h, --help          Show this help
 
-Default: hardware, cleanup, apps, links, aircon, zsh, verify (verify is skipped in --dry-run).
+Default: hardware, cleanup, apps, links, zsh, verify (verify is skipped in --dry-run).
 EOF
 }
 
@@ -62,14 +62,14 @@ done
 if ((only_mode == 1)); then
   modules=("${only_modules[@]}")
 elif [[ "$DRY_RUN" == 1 ]]; then
-  modules=(hardware cleanup apps links aircon zsh)
+  modules=(hardware cleanup apps links zsh)
 else
-  modules=(hardware cleanup apps links aircon zsh verify)
+  modules=(hardware cleanup apps links zsh verify)
 fi
 
 for module in "${modules[@]}"; do
   case "$module" in
-    hardware|cleanup|links|apps|aircon|zsh|verify) ;;
+    hardware|cleanup|links|apps|zsh|verify) ;;
     *)
       echo "error: unknown module: $module" >&2
       exit 2
@@ -87,8 +87,6 @@ source "$REPO_ROOT/setup/modules/cleanup.sh"
 source "$REPO_ROOT/setup/modules/links.sh"
 # shellcheck source=setup/modules/apps.sh
 source "$REPO_ROOT/setup/modules/apps.sh"
-# shellcheck source=setup/modules/aircon.sh
-source "$REPO_ROOT/setup/modules/aircon.sh"
 # shellcheck source=setup/modules/zsh.sh
 source "$REPO_ROOT/setup/modules/zsh.sh"
 # shellcheck source=setup/verify.sh
@@ -100,7 +98,6 @@ for module in "${modules[@]}"; do
     cleanup) module_cleanup ;;
     links) module_links ;;
     apps) module_apps ;;
-    aircon) module_aircon ;;
     zsh) module_zsh ;;
     verify) verify_all ;;
   esac

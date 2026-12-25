@@ -267,30 +267,43 @@ test_aircon_capture() {
   [[ $(stat -c %a "$tokenfile") == 600 ]] || fail_test "saved token is not 0600: $(stat -c %a "$tokenfile")"
 }
 
-test_aircon_module() {
-  local tmp
-  tmp=$(mktemp -d)
-  trap "rm -rf -- $tmp" EXIT
+test_aircon_helper() {
+  python3 -B - "$TEST_ROOT/config/local/bin/rnicola-aircon" <<'PY' || fail_test "aircon helper checks failed"
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("aircon", sys.argv[1])
+ac = importlib.util.module_from_spec(importlib.util.spec_from_loader("aircon", loader))
+loader.exec_module(ac)
 
-  export HOME="$tmp/home"
-  export REPO_ROOT="$TEST_ROOT"
-  export DRY_RUN=0
-  unset OMARCHY_SETUP_AIRCON_CAPTURE || true
-  mkdir -p -- "$HOME/.config/omarchy/aircon"
-  printf 'fake-token\n' >"$HOME/.config/omarchy/aircon/token"
-  chmod 600 "$HOME/.config/omarchy/aircon/token"
+def setpoint(low):
+    return {"mode": ["w"], "value": {"w": {"min": low, "max": 30, "step": 0.5}}}
+profile = {"property": {
+    "temperature": {"targetTemperature": setpoint(18), "coolTargetTemperature": setpoint(18), "heatTargetTemperature": setpoint(16)},
+    "windDirection": {"rotateUpDown": {"mode": ["r", "w"]}},
+}}
+def state(mode):
+    return {"airConJobMode": {"currentJobMode": mode}, "operation": {"airConOperationMode": "POWER_ON"},
+            "temperatureInUnits": [{"unit": "C", "currentTemperature": 24.5, "targetTemperature": 23}]}
+ac.load_profiles = lambda: {"a": profile, "b": profile}
+ac.save_profiles = ac.save_status_cache = lambda _: None
+ac.get_devices = lambda: [{"deviceId": "a"}, {"deviceId": "b"}]
+def get_state(did):
+    if did == "b":
+        raise ac.ThinQError("1222", "not connected")
+    return state("COOL")
+ac.get_state = get_state
 
-  source "$REPO_ROOT/setup/lib.sh"
-  source "$REPO_ROOT/setup/modules/aircon.sh"
-
-  # Non-interactive stdin: must warn and skip, never open a browser or hang.
-  module_aircon </dev/null >/dev/null 2>&1
-  [[ $(cat "$HOME/.config/omarchy/aircon/token") == "fake-token" ]] \
-    || fail_test "aircon module changed the token in a skipped run"
-
-  DRY_RUN=1 module_aircon >/dev/null
-  [[ $(cat "$HOME/.config/omarchy/aircon/token") == "fake-token" ]] \
-    || fail_test "aircon dry-run changed the token"
+a, b = ac.fetch_status()["devices"]
+assert (a["on"], a["currentTemp"], a["tempMin"]) == (True, 24.5, 18), a
+assert b["error"] == "1222", b
+assert ac.normalize_status({}, state("HEAT"), profile)["tempMin"] == 16
+assert ac.control_payload("a", "temp", "10") == {"temperature": {"coolTargetTemperature": 18}}
+assert ac.control_payload("a", "swing", "on") == {"windDirection": {"rotateUpDown": True}}
+try:
+    ac.control_payload("a", "louver", "up")
+    raise SystemExit("louver up must be refused without windStep")
+except ac.ThinQError:
+    pass
+PY
 }
 
 test_zsh_syntax() {
@@ -314,7 +327,7 @@ run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
 run_test "cleanup launchers removed selectively" test_cleanup_desktop_files
 run_test "hardware module installs firmware and udev rules" test_hardware_module
 run_test "aircon token capture page saves a 0600 token" test_aircon_capture
-run_test "aircon module skips capture when non-interactive" test_aircon_module
+run_test "aircon helper reads and controls units" test_aircon_helper
 run_test "zsh config syntax" test_zsh_syntax
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

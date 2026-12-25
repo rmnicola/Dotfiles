@@ -27,6 +27,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 API_KEY = "v6GFvkweNo7DK7yD3ylIZ9w52aKBU0eJ7wLXkSR3"
@@ -156,16 +157,23 @@ def device_id_of(device: dict) -> str:
     return ""
 
 
+def device_info_of(device: dict) -> dict:
+    info = device.get("deviceInfo")
+    return info if isinstance(info, dict) else {}
+
+
 def device_name_of(device: dict) -> str:
-    for key in ("alias", "modelName", "name", "deviceName"):
-        value = device.get(key)
-        if value:
-            return str(value)
+    info = device_info_of(device)
+    for source in (info, device):
+        for key in ("alias", "modelName", "name", "deviceName"):
+            value = source.get(key)
+            if value:
+                return str(value)
     return device_id_of(device)
 
 
 def is_aircon(device: dict) -> bool:
-    dtype = str(device.get("deviceType") or device.get("type") or "")
+    dtype = str(device.get("deviceType") or device.get("type") or device_info_of(device).get("deviceType") or "")
     if not dtype:
         return True
     return "AIR_CONDITIONER" in dtype.upper() or "AIR_CON" in dtype.upper()
@@ -226,6 +234,18 @@ def first_temperature_entry(state: dict) -> dict:
     return entries[0]
 
 
+def target_property(profile: dict, mode: object) -> str:
+    """The setpoint this mode writes to; each has its own range."""
+    prop = {
+        "COOL": "coolTargetTemperature",
+        "HEAT": "heatTargetTemperature",
+        "AUTO": "autoTargetTemperature",
+    }.get(str(mode or "").upper(), "targetTemperature")
+    if writable_values(profile, "temperature", prop) is None:
+        return "targetTemperature"
+    return prop
+
+
 def normalize_status(device: dict, state: dict, profile: dict) -> dict:
     operation = state.get("operation") or {}
     job = state.get("airConJobMode") or {}
@@ -234,25 +254,28 @@ def normalize_status(device: dict, state: dict, profile: dict) -> dict:
     temps = first_temperature_entry(state)
 
     op_mode = str(operation.get("airConOperationMode") or "")
-    on = op_mode.upper() != "OFF" and op_mode != ""
+    op_upper = op_mode.upper()
+    on = op_upper in ("ON", "POWER_ON", "TRUE", "1") or op_upper.endswith("_ON")
     if not op_mode and str(job.get("currentJobMode") or "").upper() == "OFF":
         on = False
 
     step_range = writable_values(profile, "airFlow", "windStep")
-    temp_range = writable_values(profile, "temperatureInUnits", "targetTemperatureC") or {}
+    temp_range = writable_values(profile, "temperature", target_property(profile, job.get("currentJobMode")))
+    if not isinstance(temp_range, dict):
+        temp_range = {}
     return {
         "id": device_id_of(device),
         "name": device_name_of(device),
-        "modelName": str(device.get("modelName") or ""),
-        "deviceType": str(device.get("deviceType") or ""),
+        "modelName": str(device.get("modelName") or device_info_of(device).get("modelName") or ""),
+        "deviceType": str(device.get("deviceType") or device_info_of(device).get("deviceType") or ""),
         "on": on,
         "operationMode": op_mode or None,
         "mode": job.get("currentJobMode"),
         "currentTemp": temps.get("currentTemperature"),
         "targetTemp": temps.get("targetTemperature", temps.get("targetTemperatureC")),
         "unit": str(temps.get("unit") or "C"),
-        "tempMin": temps.get("minTargetTemperature", temp_range.get("min") if isinstance(temp_range, dict) else None),
-        "tempMax": temps.get("maxTargetTemperature", temp_range.get("max") if isinstance(temp_range, dict) else None),
+        "tempMin": temps.get("minTargetTemperature", temp_range.get("min")),
+        "tempMax": temps.get("maxTargetTemperature", temp_range.get("max")),
         "windStep": airflow.get("windStep"),
         "windStepRange": step_range if isinstance(step_range, dict) else None,
         "windStrength": airflow.get("windStrength") or airflow.get("windStrengthDetail"),
@@ -308,19 +331,21 @@ def save_profiles(profiles: dict) -> None:
 
 
 def fetch_status(force_profile: bool = False) -> dict:
-    devices = [d for d in get_devices() if is_aircon(d)]
+    devices = [d for d in get_devices() if is_aircon(d) and device_id_of(d)]
     profiles = {} if force_profile else load_profiles()
-    summaries = []
-    for device in devices:
+
+    def summarize(device: dict) -> dict:
         did = device_id_of(device)
-        if not did:
-            continue
-        profile = profiles.get(did)
-        if not isinstance(profile, dict) or not profile:
-            profile = get_profile(did)
-            profiles[did] = profile
-        state = get_state(did)
-        summaries.append(normalize_status(device, state, profile))
+        try:
+            if not isinstance(profiles.get(did), dict) or not profiles[did]:
+                profiles[did] = get_profile(did)
+            return normalize_status(device, get_state(did), profiles[did])
+        except ThinQError as exc:
+            # One unreachable unit must not hide the others.
+            return {**normalize_status(device, {}, profiles.get(did) or {}), "error": exc.code}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        summaries = list(pool.map(summarize, devices))
     save_profiles(profiles)
     payload = {"devices": summaries, "fetchedAt": int(time.time())}
     save_status_cache(payload)
@@ -350,9 +375,9 @@ def control_payload(device_id: str, action: str, value: str | None) -> dict:
         if wanted not in ("ON", "OFF"):
             raise ThinQError("BAD_REQUEST", "power expects on|off")
         allowed = writable_values(profile, "operation", "airConOperationMode") or []
-        if allowed and wanted not in allowed:
-            raise ThinQError("NOT_SUPPORTED_FEATURE", f"power value {wanted} not in {allowed}")
-        return {"operation": {"airConOperationMode": wanted}}
+        candidates = [f"POWER_{wanted}", wanted]
+        chosen = next((c for c in candidates if not allowed or c in allowed), wanted)
+        return {"operation": {"airConOperationMode": chosen}}
 
     if action == "temp":
         if value is None:
@@ -372,9 +397,20 @@ def control_payload(device_id: str, action: str, value: str | None) -> dict:
             target = min(float(high), target)
         if float(target).is_integer():
             target = int(target)
-        return {"temperatureInUnits": {"targetTemperature": target, "unit": str(summary.get("unit") or "C")}}
+        prop = target_property(profile, summary.get("mode"))
+        rng = writable_values(profile, "temperature", prop) or {}
+        if isinstance(rng, dict):
+            if isinstance(rng.get("min"), (int, float)):
+                target = max(float(rng["min"]), float(target))
+            if isinstance(rng.get("max"), (int, float)):
+                target = min(float(rng["max"]), float(target))
+            if float(target).is_integer():
+                target = int(target)
+        return {"temperature": {prop: target}}
 
     if action == "louver":
+        if writable_values(profile, "airFlow", "windStep") is None:
+            raise ThinQError("NOT_SUPPORTED_FEATURE", "this model has no louver positions; use swing on|off")
         current = summary.get("windStep")
         if value in ("up", "down"):
             if not isinstance(current, (int, float)):
@@ -427,7 +463,7 @@ def main(argv: list[str]) -> int:
             value = argv[3] if len(argv) >= 4 else None
             payload = control_payload(device_id, action, value)
             request("POST", f"devices/{device_id}/control", payload)
-            emit(fetch_status())
+            emit({"ok": True})
             return 0
         raise ThinQError("BAD_REQUEST", f"usage: {argv[0]} validate|devices|status|profile <id>|state <id>|control <id> <power|temp|louver|swing> [value]")
     except ThinQError as exc:
