@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Stores the Bitwarden master password in the session keyring (GNOME
+# Keyring, via secret-tool) so the rn-pad chord LB+RB+R3 can type it.
+# The password is prompted hidden on the TTY (twice, with confirmation),
+# piped over stdin to secret-tool and never echoed, logged or written to
+# disk. Run it yourself in a terminal — never through an AI agent:
+#
+#   rn-pad-bitwarden-set           prompt and store/overwrite the item
+#   rn-pad-bitwarden-set --clear   remove the item from the keyring
+#
+# The item lives only while the keyring is unlocked (graphical login);
+# rn-pad reads it at chord time and does not cache it in files or env.
+set -euo pipefail
+
+SERVICE="rn-pad"
+ITEM="bitwarden"
+LABEL="rn-pad: bitwarden master password"
+
+if ! command -v secret-tool >/dev/null 2>&1; then
+  echo "rn-pad-bitwarden-set: secret-tool não encontrado" >&2
+  exit 1
+fi
+
+if [[ "${1:-}" == "--clear" ]]; then
+  secret-tool clear service "$SERVICE" item "$ITEM"
+  echo "rn-pad-bitwarden-set: item removido do cofre da sessão"
+  exit 0
+fi
+
+if [[ ! -r /dev/tty ]]; then
+  echo "rn-pad-bitwarden-set: precisa de um terminal (prompt oculto no TTY)" >&2
+  exit 1
+fi
+
+read -r -s -p "Senha-mestra do Bitwarden: " pw </dev/tty
+echo >&2
+read -r -s -p "Confirme: " pw2 </dev/tty
+echo >&2
+
+if [[ -z "$pw" ]]; then
+  echo "rn-pad-bitwarden-set: senha vazia, nada gravado" >&2
+  exit 1
+fi
+if [[ "$pw" != "$pw2" ]]; then
+  echo "rn-pad-bitwarden-set: senhas não conferem, nada gravado" >&2
+  exit 1
+fi
+unset pw2
+
+printf '%s' "$pw" | secret-tool store --label="$LABEL" service "$SERVICE" item "$ITEM"
+unset pw
+echo "rn-pad-bitwarden-set: gravado no cofre da sessão (serviço $SERVICE, item $ITEM)"
+echo "Teste com o controle: LB+RB+R3 com um campo de texto focado."

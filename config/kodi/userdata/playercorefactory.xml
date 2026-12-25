@@ -1,0 +1,13 @@
+<playercorefactory>
+  <players>
+    <player name="MPV" type="ExternalPlayer" audio="false" video="true">
+      <filename>/usr/bin/mpv</filename>
+      <args>--fs "{1}"</args>
+      <hidexbmc>true</hidexbmc>
+      <hidecursor>false</hidecursor>
+    </player>
+  </players>
+  <rules action="prepend">
+    <rule video="true" player="MPV"/>
+  </rules>
+</playercorefactory>

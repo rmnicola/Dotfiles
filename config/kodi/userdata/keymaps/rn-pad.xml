@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- L3/R3 fazem parte dos chords de TV do RN-pad (M2+L3, M3+R3), que seguem
+     ativos com o Kodi em foco. Sem isto, R3 abriria o menu de desligar. -->
+<keymap>
+  <global>
+    <joystick profile="game.controller.default">
+      <leftthumb>noop</leftthumb>
+      <rightthumb>noop</rightthumb>
+    </joystick>
+  </global>
+</keymap>
