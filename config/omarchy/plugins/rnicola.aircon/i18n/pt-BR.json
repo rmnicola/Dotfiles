@@ -1,0 +1,21 @@
+{
+  "aircon.title": "Ar-condicionado",
+  "aircon.loading": "Carregando…",
+  "aircon.noDevices": "Nenhum ar-condicionado encontrado",
+  "aircon.noToken": "Token faltando — rode: ./setup.sh --only aircon",
+  "aircon.refresh": "Atualizar",
+  "aircon.turnOn": "Ligar",
+  "aircon.turnOff": "Desligar",
+  "aircon.on": "Ligado",
+  "aircon.off": "Desligado",
+  "aircon.temperature": "Temperatura",
+  "aircon.current": "Agora",
+  "aircon.louver": "Pá",
+  "aircon.louverUp": "Pá para cima",
+  "aircon.louverDown": "Pá para baixo",
+  "aircon.swing": "Oscilar",
+  "aircon.swingOn": "Oscilar: ligado",
+  "aircon.swingOff": "Oscilar: desligado",
+  "aircon.deviceOf": "%1 de %2 ligados",
+  "aircon.tooltip": "Ar-condicionados LG ThinQ"
+}

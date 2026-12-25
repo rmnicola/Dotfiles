@@ -1,0 +1,21 @@
+{
+  "aircon.title": "Air conditioning",
+  "aircon.loading": "Loading…",
+  "aircon.noDevices": "No air conditioners found",
+  "aircon.noToken": "Token missing — run: ./setup.sh --only aircon",
+  "aircon.refresh": "Refresh",
+  "aircon.turnOn": "Turn on",
+  "aircon.turnOff": "Turn off",
+  "aircon.on": "On",
+  "aircon.off": "Off",
+  "aircon.temperature": "Temperature",
+  "aircon.current": "Now",
+  "aircon.louver": "Louver",
+  "aircon.louverUp": "Louver up",
+  "aircon.louverDown": "Louver down",
+  "aircon.swing": "Swing",
+  "aircon.swingOn": "Swing: on",
+  "aircon.swingOff": "Swing: off",
+  "aircon.deviceOf": "%1 of %2 on",
+  "aircon.tooltip": "LG ThinQ air conditioners"
+}
