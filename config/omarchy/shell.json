@@ -5,11 +5,11 @@
     "layout": {
       "center": [
         {
-          "id": "rnicola.clock",
           "calendarView": "week",
           "face": "weekday",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "rnicola.clock",
           "language": "pt",
           "rightClick": "format",
           "verticalFormat": "HH\nmm"

@@ -29,6 +29,16 @@ KEY_PATH = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state
 LOCK_PATH = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "rn-pad-tv.lock"
 
 
+# Which output is on, read by ~/.config/hypr/monitors.lua on every reload.
+DISPLAY_PATH = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "rn-pad-tv.display"
+
+
+def remember_display(choice):
+    tmp = DISPLAY_PATH.with_suffix(".tmp")
+    tmp.write_text(choice + "\n")
+    tmp.replace(DISPLAY_PATH)
+
+
 def fail(msg):
     print(f"rn-pad-tv: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -534,6 +544,7 @@ def switch_to_tv(cfg, require_reachable=True):
     target = migrate_workspaces(monitor_output, tv_output, active)
     time.sleep(0.08)
     ensure_disabled(monitor_output)
+    remember_display("tv")
     time.sleep(0.12)
     print(f"display agora so na TV ({tv_output}, workspace {target}); monitor {monitor_output} desativado")
 
@@ -544,6 +555,7 @@ def switch_to_monitor(cfg):
     if not present:
         fail(f"monitor ({monitor_output}) nao esta ligado/disponivel; mantive a TV ligada")
     active_tv = active_workspace_on(tv_output) or 11
+    remember_display("monitor")
     enable_output(cfg, monitor_output)
     time.sleep(0.25)
     target = migrate_workspaces(tv_output, monitor_output, active_tv)
