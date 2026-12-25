@@ -34,7 +34,9 @@
 -- hl.monitor({ output = "DP-2", mode = "preferred", position = "auto", scale = 1, bitdepth = 10 })
 
 -- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only, 3 = fullscreen games/video).
--- hl.config({ misc = { vrr = 2 } })
+-- Modo 2 + regras no_vrr em apps.lua: VRR em fullscreen de jogo, nunca em
+-- vídeo/navegador (fullscreen de vídeo piscava no OLED).
+hl.config({ misc = { vrr = 2 } })
 
 -- TV (LG WebOS) profile ------------------------------------------------------
 -- The TV is identified by its EDID description, not by the HDMI connector.
@@ -58,7 +60,7 @@ hl.monitor({
 })
 
 -- Desktop monitor (AOC Q27G4ZDR): same idea — 10-bit color depth, SDR
--- transfer, no VRR on the desktop (VRR only inside gamescope/Steam).
+-- transfer; VRR só em fullscreen de jogo (no_vrr p/ vídeo/navegador em apps.lua).
 hl.monitor({
   output = "DP-1",
   mode = "2560x1440@240",
