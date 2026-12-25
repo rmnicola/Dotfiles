@@ -504,7 +504,7 @@ def ssap_turn_off(cfg):
 # display switching (modes come from Hyprland's own config, never set here)
 # --------------------------------------------------------------------------
 
-def switch_to_tv(cfg):
+def switch_to_tv(cfg, require_reachable=True):
     monitor_output, tv_output = resolve_outputs()
     present, _ = output_state(tv_output)
     if not present:
@@ -512,6 +512,11 @@ def switch_to_tv(cfg):
             fail(f"saida da TV ({tv_output}) nao disponivel no Hyprland; verifique HDMI/entrada")
         fail(f"TV ({cfg['host']}) nao esta ligada (sem resposta em "
              f"{cfg['host']}:{cfg['port']}); ligue a TV antes de trocar")
+    if require_reachable and not tv_reachable(cfg):
+        # HDMI presence alone does not prove the panel is on: in network
+        # standby the TV still exposes EDID. SSAP answering does.
+        fail(f"TV ({cfg['host']}) presente no HDMI mas nao responde no SSAP; "
+             f"ligue a TV antes de trocar")
     active = active_workspace_on(monitor_output)
     if active is None:
         fail("nao consegui descobrir a workspace ativa do monitor")
@@ -562,14 +567,23 @@ def smart_toggle(cfg):
     if not tv_available(cfg):
         wake_on_lan(cfg)
         notify("Ligando TV")
-        # HDMI sync appears well before SSAP answers, and display switching
-        # only needs the connector: poll output presence at a tight cadence
-        # instead of a fixed boot sleep plus reachable probes.
-        deadline = time.time() + 25
+        # Completion signals, fastest first: HDMI was absent at WOL time and
+        # appears (panel syncing — go now, SSAP lags behind), or SSAP starts
+        # answering (panel provably on; standby EDID alone does not prove it).
+        was_present = output_state(tv_output)[0]
+        deadline = time.time() + 30
+        ready = False
         while time.time() < deadline:
-            if output_state(tv_output)[0]:
+            present = output_state(tv_output)[0]
+            if present and (not was_present or tv_reachable(cfg)):
+                ready = True
                 break
-            time.sleep(0.25)
+            time.sleep(0.3)
+        if not ready:
+            fail(f"TV ({cfg['host']}) nao ligou apos Wake-on-LAN; "
+                 f"verifique o standby de rede nas configs da TV")
+        switch_to_tv(cfg, require_reachable=False)
+        return
     switch_to_tv(cfg)
 
 
