@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the LG ThinQ Personal Access Token (PAT) for rnicola-aircon.
+"""Capture the LG ThinQ Personal Access Token (PAT) for rn-aircon.
 
 Opens two tabs at once: the LG PAT page (https://connect-pat.lgthinq.com/tokens)
 where the token is created/copied, and a one-page local form on 127.0.0.1 where
@@ -7,7 +7,7 @@ you paste it. The token is written to ~/.config/omarchy/aircon/token (0600),
 validated against the ThinQ API, and never printed or logged.
 
 Usage:
-  rnicola-aircon-token [--check-only] [--force] [--no-browser]
+  rn-aircon-token [--check-only] [--force] [--no-browser]
                        [--timeout SECONDS] [--from-stdin]
 """
 

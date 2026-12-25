@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Modes.js" as Modes
 
 BarWidget {
   id: root
@@ -21,7 +22,7 @@ BarWidget {
   property var queue: []
   property bool confirming: false
 
-  property string helper: Quickshell.env("HOME") + "/.local/bin/rnicola-aircon"
+  property string helper: Quickshell.env("HOME") + "/.local/bin/rn-aircon"
   readonly property var shownDevices: devices.map(function(device) {
     return Object.assign({}, device, wanted[device.id] || {})
   })
@@ -49,8 +50,9 @@ BarWidget {
     errorText = ""
     confirming = false
     settle.stop()
-    // Repeated clicks on − and + go out as one command.
-    if (action === "temp") debounce.restart()
+    // Repeated clicks on − and +, or through the modes, go out as one
+    // command, so passing by a mode never starts it.
+    if (action === "temp" || action === "mode") debounce.restart()
     else if (!debounce.running) sendNext()
   }
 
@@ -74,7 +76,21 @@ BarWidget {
     }
   }
 
+  function conflictText(unit, mode, wanted) {
+    return catalog.t("aircon.conflict").arg(unit).arg(catalog.t(Modes.names[mode] || "aircon.on"))
+      .arg(catalog.t(Modes.names[wanted] || "aircon.on"))
+  }
+
+  // A unit starts in the mode it was left in, and takes no other while off.
+  function power(id, on) {
+    var device = shownDevices.find(function(item) { return item.id === id })
+    var other = on && device ? Modes.blocker(shownDevices, id, device.mode) : null
+    if (other) errorText = conflictText(other.name, other.mode, device.mode)
+    else request(id, "power", on ? "on" : "off", { on: on })
+  }
+
   function messageOf(data) {
+    if (data.error === "MODE_CONFLICT") return conflictText(data.unit, data.mode, data.wanted)
     return data.error === "CONFIG" ? catalog.t("aircon.noToken")
       : String(data.message || data.error || catalog.t("aircon.failed")).slice(0, 200)
   }
@@ -114,7 +130,7 @@ BarWidget {
 
   Timer {
     id: debounce
-    interval: 600
+    interval: 900
     onTriggered: root.sendNext()
   }
 
@@ -190,9 +206,11 @@ BarWidget {
       devices: root.shownDevices
       loaded: root.loaded
       errorText: root.errorText
-      onPowerRequested: function(id, on) { root.request(id, "power", on ? "on" : "off", { on: on }) }
+      onPowerRequested: function(id, on) { root.power(id, on) }
       onTemperatureRequested: function(id, value) { root.request(id, "temp", String(value), { targetTemp: value }) }
       onSwingRequested: function(id, on) { root.request(id, "swing", on ? "on" : "off", { swingUpDown: on }) }
+      onFanRequested: function(id, speed) { root.request(id, "fan", speed.toLowerCase(), { windStrength: speed }) }
+      onModeRequested: function(id, mode) { root.request(id, "mode", mode.toLowerCase(), { mode: mode }) }
     }
   }
 }
