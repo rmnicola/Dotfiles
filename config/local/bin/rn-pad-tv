@@ -557,6 +557,15 @@ def tv_available(cfg):
     return output_state(tv_output)[0]
 
 
+def wait_reachable(cfg, timeout):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if tv_reachable(cfg):
+            return True
+        time.sleep(0.3)
+    return False
+
+
 def smart_toggle(cfg):
     monitor_output, tv_output = resolve_outputs()
     _, monitor_active = output_state(monitor_output)
@@ -564,27 +573,32 @@ def smart_toggle(cfg):
     if tv_active and not monitor_active:
         switch_to_monitor(cfg)
         return
-    if not tv_available(cfg):
+    if tv_available(cfg):
+        switch_to_tv(cfg)
+        return
+    if output_state(tv_output)[0]:
+        # Standby: EDID present but SSAP silent = panel off (that pairing is
+        # the off detector). Route the image first, then power on, so the
+        # picture lands the moment the panel syncs instead of paying the
+        # boot and the migrate serially. Roll back if it never wakes.
+        switch_to_tv(cfg, require_reachable=False)
         wake_on_lan(cfg)
         notify("Ligando TV")
-        # Completion signals, fastest first: HDMI was absent at WOL time and
-        # appears (panel syncing — go now, SSAP lags behind), or SSAP starts
-        # answering (panel provably on; standby EDID alone does not prove it).
-        was_present = output_state(tv_output)[0]
-        deadline = time.time() + 30
-        ready = False
-        while time.time() < deadline:
-            present = output_state(tv_output)[0]
-            if present and (not was_present or tv_reachable(cfg)):
-                ready = True
-                break
-            time.sleep(0.3)
-        if not ready:
-            fail(f"TV ({cfg['host']}) nao ligou apos Wake-on-LAN; "
-                 f"verifique o standby de rede nas configs da TV")
-        switch_to_tv(cfg, require_reachable=False)
-        return
-    switch_to_tv(cfg)
+        if wait_reachable(cfg, 30):
+            return
+        switch_to_monitor(cfg)
+        fail(f"TV ({cfg['host']}) nao ligou apos Wake-on-LAN; voltei pro "
+             f"monitor — verifique o standby de rede nas configs da TV")
+    # Cold (no EDID at all): WOL first, then wait for the connector to
+    # appear (panel syncing) before switching.
+    wake_on_lan(cfg)
+    notify("Ligando TV")
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        if output_state(tv_output)[0]:
+            break
+        time.sleep(0.25)
+    switch_to_tv(cfg, require_reachable=False)
 
 
 def power_off(cfg):
