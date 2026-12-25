@@ -44,6 +44,24 @@ local function is_tv_monitor(monitor)
   return monitor ~= nil and (monitor.description or ""):find("LG TV", 1, true) ~= nil
 end
 
+-- Every reload (theme, bar background, ...) reads this file again, so it has to
+-- know which output rn-pad-tv left on, or the picture jumps back to the monitor.
+-- The choice lives in the runtime dir: a new boot starts on the monitor. It only
+-- counts while the TV is connected, so there is always one output on.
+local function tv_in_use()
+  local dir = os.getenv("XDG_RUNTIME_DIR")
+  local file = dir and io.open(dir .. "/rn-pad-tv.display", "r")
+  if not file then return false end
+  local choice = file:read("l")
+  file:close()
+  if choice ~= "tv" then return false end
+  for _, monitor in ipairs(hl.get_monitors()) do
+    if is_tv_monitor(monitor) then return true end
+  end
+  return false
+end
+local use_tv = tv_in_use()
+
 -- Default scale for the TV when the display panel has no saved choice.
 -- A choice saved in the panel still wins, as that is applied after this file.
 -- Desktop is SDR on every output (srgb transfer, no HDR metadata). The TV
@@ -54,7 +72,7 @@ hl.monitor({
   mode = "3840x2160@120",
   position = "auto",
   scale = 3,
-  disabled = true,
+  disabled = not use_tv,
   bitdepth = 10,
   cm = "srgb",
 })
@@ -66,6 +84,7 @@ hl.monitor({
   mode = "2560x1440@240",
   position = "auto",
   scale = 1.6,
+  disabled = use_tv,
   bitdepth = 10,
   cm = "srgb",
 })

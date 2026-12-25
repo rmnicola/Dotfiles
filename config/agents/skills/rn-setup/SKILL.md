@@ -311,6 +311,12 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `apply --only tpm` em seguida carimbou `/var/lib/rn-setup/tpm-status.json`
   (`tpm2_pcrs: "7+12"`, teste token-only OK, `verify` satisfied neste
   boot). Falta só o teste final: reboot sem pedir senha.**
+  **Atualização 2026-12-25 (vale esta): só PCR 7.** O kernel novo voltou a
+  pedir senha: o PCR 12 mede a cmdline, cujo `initrd=` leva um hash que muda a
+  cada kernel/initramfs (confirmado recalculando o PCR 12). A decisão do
+  usuário é **nunca regravar a chave por causa de kernel**; o PC está a salvo
+  de ataque físico. Não reintroduzir os PCRs 9 ou 12, nem hook de re-enroll.
+  `DefaultPCRs = "7"` no rn-setup; conferir com `rn-setup verify --only tpm`.
   **Atualização 2026-12-23 (stamp):** a step `tpm` não exige mais stamp
   por boot (commit local `5b45181` no rn-setup): `stampOK` aceita o
   carimbo de qualquer boot com UUID/PCRs certos — o `boot_id` no arquivo
@@ -587,6 +593,11 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - Módulo `links`: symlinks `~/.config/zsh` e `~/.config/uwsm/env.d/20-user`
   já aplicados no sistema (via `./setup.sh --only links`).
 - **RN-pad no ar (2026-12-20):** repo público `rmnicola/rn-pad` (código, `config.example.json` sanitizado — MAC placeholder, sem segredos) + release `v0.1.0` com binário `rn-pad-linux-x86_64` + sha256 (`scripts/release.sh` republica). Serviço systemd do usuário roda `~/.local/bin/rn-pad`. Encodado nos Dotfiles: `config/rn-pad/` (config com MAC placeholder — preencher o MAC real da TV na máquina), `config/local/bin/rn-pad-steam{,-audio}`, `config/systemd/user/rn-pad.service`, `config/hypr/{monitors,looknfeel}.lua` (10-bit SDR, regra da layer do OSK; monitor por porta `DP-1`, sem serial) e `config/foot/foot.ini` (alpha 0.85 p/ blur do terminal). Binário instalado pelo módulo `apps` do `setup.sh` (release latest do `rmnicola/rn-pad`, sha256 verificado, rename sobre o binário em uso + enable/restart do serviço se a unit existir) — adicionado em 2026-12-22.
+- **Yapfast e ZapFast pelo AUR (2026-12-25, vale esta):** pacotes `yapfast-bin` e
+  `zapfast-bin`, instalados pela step `apps` do `rn-setup` com
+  `omarchy pkg aur add` (decisão do usuário). Atualizam junto com o sistema.
+  Pede a senha do sudo, então sem terminal a step devolve `manual_required`.
+  Não copiar mais binários para `~/.local/bin`: eles esconderiam os do pacote.
 - **Apps de chat (2026-12-21):** instalados via módulo `apps` do `setup.sh` (download dos `.pkg.tar.zst` dos releases oficiais do GitHub para `~/.local`, sem root): **Yapfast** (Discord em Rust, provisório — o cliente oficial em Rust "Phoenix" estava em acesso antecipado Nitro; quando liberar geral, trocar o download no módulo) e **ZapFast** (`crmne/zapfast`, WhatsApp em Rust). Atalhos: `Super+Shift+D` = Discord, `Super+Shift+Z` = ZapFast (`config/hypr/bindings.lua`). **Notificações desktop de WhatsApp/Discord desligadas nos apps:** ZapFast com `notifications: false` + sons `message_sound`/`mention_sound: none` e `group_sounds: false` no settings (hook `99-rn-pad-chat-theme` força `notifications`/`notification_content`; os sons foram desligados direto no settings — token válido é `none`, `off` derruba o arquivo pro default); Yapfast pela UI do app. Um clone `rnicola.notifications` com filtro no daemon foi testado e removido a pedido do usuário (estoque `omarchy.notifications` restaurado); pra recriar: `omarchy plugin clone omarchy.notifications` + descarte no topo de `handleNotification`.
 - Módulo `zsh` (**opt-in desde 2026-12-22**): pacotes (`zsh`,
   `zsh-syntax-highlighting`, `zsh-completions`) e config XDG em
