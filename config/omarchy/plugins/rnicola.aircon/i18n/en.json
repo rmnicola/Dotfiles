@@ -9,8 +9,20 @@
   "aircon.offline": "Sem conexão",
   "aircon.cooler": "Mais frio",
   "aircon.warmer": "Mais quente",
+  "aircon.cool": "Frio",
+  "aircon.heat": "Quente",
+  "aircon.fanOnly": "Ventilação",
+  "aircon.dry": "Desumidificar",
+  "aircon.auto": "Automático",
+  "aircon.modeHint": "Trocar modo: frio, quente, ventilação",
+  "aircon.fanLow": "Baixo",
+  "aircon.fanMid": "Médio",
+  "aircon.fanHigh": "Alto",
   "aircon.louverMove": "Mover pá",
   "aircon.louverStop": "Parar pá",
   "aircon.louverHint": "Move a pá para cima e para baixo até você parar",
-  "aircon.deviceOf": "%1 de %2 ligados"
+  "aircon.deviceOf": "%1 de %2 ligados",
+  "aircon.modeSkipped": "%1 indisponível: %2 está em %3",
+  "aircon.conflict": "%1 está em %2, então este aparelho não pode funcionar em %3 agora.",
+  "aircon.mixed": "Atenção: %1 está em %2 e %3 em %4. Deixe os dois no mesmo modo ou desligue um."
 }

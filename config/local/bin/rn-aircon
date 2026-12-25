@@ -3,7 +3,7 @@
 
 Reads the personal access token from ~/.config/omarchy/aircon/token and a
 stable client id from ~/.config/omarchy/aircon/client-id (both created by
-rnicola-aircon-token). Stdlib only.
+rn-aircon-token). Stdlib only.
 
 Commands:
   validate                         List devices briefly (token check)
@@ -15,11 +15,19 @@ Commands:
   control <deviceId> temp <delta-or-value>   (+1/-1 delta, else absolute C)
   control <deviceId> louver up|down|<step>
   control <deviceId> swing on|off
+  control <deviceId> fan low|mid|high|auto
+  control <deviceId> mode cool|heat|fan|auto|air_dry
+
+The units share one outdoor unit, which either cools or heats. A command that
+would leave one unit cooling (or drying) while another heats is refused with
+MODE_CONFLICT. Fan only and auto go with both, as LG documents.
 """
 
 from __future__ import annotations
 
 import base64
+import contextlib
+import fcntl
 import json
 import os
 import sys
@@ -82,7 +90,7 @@ def read_token() -> str:
     if not token:
         raise RuntimeError(
             "LG ThinQ token not found (expected ~/.config/omarchy/aircon/token; "
-            "run: rnicola-aircon-token)"
+            "run: rn-aircon-token)"
         )
     return token
 
@@ -430,7 +438,117 @@ def control_payload(device_id: str, action: str, value: str | None) -> dict:
             raise ThinQError("BAD_REQUEST", "swing expects on|off")
         return {"windDirection": {"rotateUpDown": (value or "").lower() == "on"}}
 
+    if action == "fan":
+        wanted = (value or "").upper()
+        allowed = writable_values(profile, "airFlow", "windStrength")
+        if allowed is None:
+            raise ThinQError("NOT_SUPPORTED_FEATURE", "this model has no fan speed control")
+        if wanted not in allowed:
+            raise ThinQError("BAD_REQUEST", f"fan expects one of {', '.join(allowed).lower()}")
+        return {"airFlow": {"windStrength": wanted}}
+
+    if action == "mode":
+        wanted = (value or "").upper()
+        allowed = writable_values(profile, "airConJobMode", "currentJobMode")
+        if allowed is None:
+            raise ThinQError("NOT_SUPPORTED_FEATURE", "this model has no mode control")
+        if wanted not in allowed:
+            raise ThinQError("BAD_REQUEST", f"mode expects one of {', '.join(allowed).lower()}")
+        return {"airConJobMode": {"currentJobMode": wanted}}
+
     raise ThinQError("BAD_REQUEST", f"unknown action {action}")
+
+
+CYCLES = {"COOL": "cold", "AIR_DRY": "cold", "HEAT": "hot"}
+# How long the cloud may still report the state from before a command.
+INTENT_SECONDS = 20
+
+
+class ModeConflict(ThinQError):
+    def __init__(self, unit: str, mode: str, wanted: str):
+        super().__init__("MODE_CONFLICT", f"{unit} is running in {mode}; {wanted} cannot run at the same time")
+        self.unit = unit
+        self.mode = mode
+        self.wanted = wanted
+
+
+@contextlib.contextmanager
+def control_lock():
+    """One command at a time, so two cannot both pass the mode check."""
+    path = state_dir() / "control.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def load_intents() -> dict:
+    try:
+        data = json.loads((state_dir() / "intents.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    now = time.time()
+    return {k: v for k, v in data.items() if 0 <= now - v.get("at", 0) < INTENT_SECONDS}
+
+
+def save_intent(device_id: str, on: bool, mode: str) -> None:
+    intents = load_intents()
+    intents[device_id] = {"on": on, "mode": mode, "at": time.time()}
+    path = state_dir() / "intents.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(intents), encoding="utf-8")
+    tmp.replace(path)
+
+
+def running(device_id: str, intents: dict) -> tuple[bool, str]:
+    """(on, mode) now, trusting a command just sent over the lagging cloud."""
+    if device_id in intents:
+        return intents[device_id]["on"], intents[device_id]["mode"]
+    summary = normalize_status({"deviceId": device_id}, get_state(device_id), {})
+    return summary["on"], str(summary["mode"] or "").upper()
+
+
+def check_modes(device_id: str, action: str, value: str | None) -> tuple[bool, str] | None:
+    """Refuse a power or mode command that would mix cooling and heating.
+
+    Returns the (on, mode) the unit will be in, or None for other commands.
+    """
+    if action not in ("power", "mode"):
+        return None
+    intents = load_intents()
+    on, mode = running(device_id, intents)
+    if action == "power":
+        on = (value or "").upper() == "ON"
+    else:
+        mode = (value or "").upper()
+    if not on or mode not in CYCLES:
+        return on, mode
+
+    others = [d for d in get_devices() if is_aircon(d) and device_id_of(d) not in ("", device_id)]
+
+    def look(device: dict) -> tuple[bool, str]:
+        try:
+            return running(device_id_of(device), intents)
+        except ThinQError as exc:
+            # Unplugged or off the network. Any other failure stops the command.
+            if exc.code == "1222":
+                return False, ""
+            raise
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for device, (other_on, other_mode) in zip(others, pool.map(look, others)):
+            if other_on and CYCLES.get(other_mode, CYCLES[mode]) != CYCLES[mode]:
+                raise ModeConflict(device_name_of(device), other_mode, mode)
+    return on, mode
+
+
+def control(device_id: str, action: str, value: str | None) -> None:
+    with control_lock():
+        payload = control_payload(device_id, action, value)
+        after = check_modes(device_id, action, value)
+        request("POST", f"devices/{device_id}/control", payload)
+        if after:
+            save_intent(device_id, *after)
 
 
 def emit(obj: object) -> None:
@@ -461,11 +579,14 @@ def main(argv: list[str]) -> int:
         if cmd == "control" and len(argv) >= 3:
             device_id, action = argv[1], argv[2]
             value = argv[3] if len(argv) >= 4 else None
-            payload = control_payload(device_id, action, value)
-            request("POST", f"devices/{device_id}/control", payload)
+            control(device_id, action, value)
             emit({"ok": True})
             return 0
-        raise ThinQError("BAD_REQUEST", f"usage: {argv[0]} validate|devices|status|profile <id>|state <id>|control <id> <power|temp|louver|swing> [value]")
+        raise ThinQError("BAD_REQUEST", f"usage: {argv[0]} validate|devices|status|profile <id>|state <id>|control <id> <power|temp|louver|swing|fan|mode> [value]")
+    except ModeConflict as exc:
+        emit({"ok": False, "error": exc.code, "message": exc.message,
+              "unit": exc.unit, "mode": exc.mode, "wanted": exc.wanted})
+        return 1
     except ThinQError as exc:
         emit({"ok": False, "error": exc.code, "message": exc.message})
         return 1

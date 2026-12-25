@@ -2,24 +2,34 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Modes.js" as Modes
 
 // One air conditioner: room temperature and power always, target temperature
-// and louver only while it is on. Emits what the user asked for; the widget
+// fan speed and louver only while it is on. Emits what the user asked for; the widget
 // owns the state.
 Rectangle {
   id: card
 
   required property var device
   required property var strings
+  // Every unit, for the modes the others rule out.
+  property var devices: []
 
   signal powerRequested(bool on)
   signal temperatureRequested(real value)
   signal swingRequested(bool on)
+  signal fanRequested(string speed)
+  signal modeRequested(string mode)
 
   readonly property bool online: !device.error
   readonly property bool on: online && device.on === true
   readonly property bool swinging: device.swingUpDown === true
-  readonly property bool hasTarget: typeof device.targetTemp === "number"
+  readonly property string mode: String(device.mode || "")
+  // Fan only has no temperature to reach.
+  readonly property bool hasTarget: typeof device.targetTemp === "number" && mode !== "FAN"
+  readonly property string modeName: {
+    return strings.t(Modes.names[mode] || "aircon.on")
+  }
   readonly property color foreground: Commons.Color.popups.text
   readonly property color dimmed: Util.alpha(foreground, 0.6)
 
@@ -60,22 +70,39 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(2)
 
-        Text {
-          textFormat: Text.PlainText
+        Row {
           width: parent.width
-          text: String(card.device.name || "")
-          color: card.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.title
-          font.bold: true
-          elide: Text.ElideRight
+          spacing: Style.space(8)
+
+          Text {
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, parent.width - (modeButton.visible ? modeButton.width + parent.spacing : 0))
+            anchors.verticalCenter: parent.verticalCenter
+            text: String(card.device.name || "")
+            color: card.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.title
+            font.bold: true
+            elide: Text.ElideRight
+          }
+
+          ModeButton {
+            id: modeButton
+            visible: card.on
+            strings: card.strings
+            mode: card.mode
+            devices: card.devices
+            deviceId: String(card.device.id || "")
+            foreground: card.foreground
+            onModeRequested: function(mode) { card.modeRequested(mode) }
+          }
         }
 
         Text {
           textFormat: Text.PlainText
           width: parent.width
           text: !card.online ? card.strings.t("aircon.offline")
-            : card.on ? card.strings.t("aircon.on") : card.strings.t("aircon.off")
+            : card.on ? card.modeName : card.strings.t("aircon.off")
           color: card.on ? Commons.Color.accent : card.dimmed
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
@@ -115,6 +142,7 @@ Rectangle {
       height: Style.space(30)
 
       Row {
+        opacity: card.hasTarget ? 1 : 0.4
         anchors.left: parent.left
         height: parent.height
         spacing: Style.space(4)
@@ -138,7 +166,7 @@ Rectangle {
           height: parent.height
           horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
-          text: card.degrees(card.device.targetTemp)
+          text: card.hasTarget ? card.degrees(card.device.targetTemp) : "–"
           color: card.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.heading
@@ -173,6 +201,15 @@ Rectangle {
         tooltipText: card.strings.t("aircon.louverHint")
         onClicked: card.swingRequested(!card.swinging)
       }
+    }
+
+    FanSpeed {
+      visible: card.on
+      width: parent.width
+      strings: card.strings
+      foreground: card.foreground
+      speed: String(card.device.windStrength || "")
+      onSpeedRequested: function(speed) { card.fanRequested(speed) }
     }
   }
 }
