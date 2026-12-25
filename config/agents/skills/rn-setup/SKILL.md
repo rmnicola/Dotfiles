@@ -483,8 +483,8 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
-  janela no workspace ativo (encostar o mouse na borda direita traz a barra de
-  volta, **empurrando as janelas**, nunca por cima delas; em tela cheia não
+  janela no workspace ativo (encostar o mouse na borda direita, ou trocar de
+  workspace por 2 s, traz a barra de volta, **empurrando as janelas**, nunca por cima delas; em tela cheia não
   aparece), e suporte genérico a `hoverReveal: true` por
   widget no `shell.json`. Em `config/omarchy/shell.json`, `omarchy.elsewhen`
   (world clock) e `omarchy.weather` têm `hoverReveal: true`: ficam recolhidos

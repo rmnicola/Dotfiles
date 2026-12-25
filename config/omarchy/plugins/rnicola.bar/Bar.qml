@@ -46,8 +46,8 @@ Item {
   // Per-monitor auto-hide for the TV: the TV's bar (the right-side sidebar)
   // is only shown on an empty workspace. Once its active workspace has a
   // window, hide that screen's bar and free the reserved strip so the window
-  // can occupy the whole TV. The pointer at the bar's edge brings it back,
-  // and the windows make room, unless one is fullscreen (see BarPanel's
+  // can occupy the whole TV. The pointer at the bar's edge, or a switch
+  // of workspace, brings it back, and the windows make room, unless one is fullscreen (see BarPanel's
   // peeking).
   function isTvMonitor(monitor) {
     return !!monitor && String(monitor.description || "").indexOf("LG TV") !== -1
@@ -1977,7 +1977,27 @@ Item {
     readonly property bool peekHeld: stripHover.hovered || dragActive
       || (root.activePopout !== null && root.targetBelongsToWindow(root.activePopout, barWindow))
     property bool peeking: false
-    readonly property bool autoHidden: yielding && !peeking
+    // Switching workspace shows it for a moment too, to say where one landed.
+    readonly property int shownWorkspace: {
+      var monitor = Hyprland.monitorFor(screen)
+      return monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : 0
+    }
+    property int lastWorkspace: 0
+    property bool announcing: false
+    onShownWorkspaceChanged: {
+      if (shownWorkspace === 0) return
+      if (lastWorkspace !== 0 && lastWorkspace !== shownWorkspace) {
+        announcing = true
+        announceTimer.restart()
+      }
+      lastWorkspace = shownWorkspace
+    }
+    Timer {
+      id: announceTimer
+      interval: 2000
+      onTriggered: barWindow.announcing = false
+    }
+    readonly property bool autoHidden: yielding && !(peekAllowed && (peeking || announcing))
     readonly property bool effectivelyHidden: root.barHidden || autoHidden
     // Parked for a peek, it leaves one clear pixel to feel the pointer with.
     readonly property int parkedBy: surfaceThickness - (peekAllowed ? 1 : 0)
