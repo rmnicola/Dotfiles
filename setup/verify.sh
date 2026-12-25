@@ -45,7 +45,7 @@ verify_all() {
   verify_links || failed=1
   verify_apps || failed=1
   verify_xdg || failed=1
-  verify_zsh || failed=1
+  # verify_zsh is opt-in only (--only zsh): the user stays on bash.
 
   if (( failed != 0 )); then
     warn "verification failed"

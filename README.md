@@ -19,36 +19,32 @@ base can be promoted to `main` cleanly.
 
 ```text
 config/            # user configs linked into ~/.config (or XDG state/cache)
-setup/             # installer helpers and modules
-scripts/           # one-off machine prep scripts (e.g. format Steam drive)
+setup/             # retired Bash modules, until rn-setup covers hardware
 tests/             # automated tests for setup logic
 links.manifest     # explicit mapping: config/<source> -> $HOME/<target>
 xdg-exceptions.txt # dot entries allowed directly in $HOME
-setup.sh           # entrypoint
 ```
 
 ## Setup
 
-The setup is idempotent, supports dry-run, backs up collisions under
-`~/.local/state/dotfiles/backups/<timestamp>/`, and verifies links, XDG hygiene,
-and Zsh configuration.
+Done by [`rn-setup`](https://github.com/rmnicola/rn-setup), which reads
+`links.manifest` from this checkout. There is no setup script here.
 
 ```sh
-./setup.sh --dry-run
-./setup.sh                 # cleanup + links + Zsh module + verify
-./setup.sh --only cleanup
-./setup.sh --only links
-./setup.sh --only zsh
-./setup.sh --only verify
+rn-setup                        # interactive
+rn-setup plan
+rn-setup apply --only links
+rn-setup apply --only aircon    # LG sign-in of the air conditioner plugin
 ```
 
 ## XDG policy
 
 - Only `~/.config`, `~/.local`, and `~/.cache` should be standard directories in `$HOME`.
-- User shell configs live in `~/.config` (Zsh via `ZDOTDIR` set in `/etc/zsh/zshenv`).
-- Zsh history goes to `~/.local/state/zsh/history`; completion cache to `~/.cache/zsh`.
-- Shared environment lives in `config/uwsm/env.d/20-user`, sourced by both UWSM
-  (Hyprland session) and Zsh.
+- The login shell is bash (Omarchy default); its home dotfiles are documented
+  exceptions in `xdg-exceptions.txt`. (An opt-in Zsh config lives in
+  `config/zsh/` but is not wired up by default.)
+- Shared environment lives in `config/uwsm/env.d/20-user`, sourced by UWSM
+  (Hyprland session) and the shell.
 - Remaining dot entries are documented, tested exceptions in `xdg-exceptions.txt`.
 
 ## Tests

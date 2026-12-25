@@ -27,3 +27,18 @@
 
 # Compose shortcuts (Omarchy writes this; XCOMPOSEFILE test pending).
 .XCompose
+
+# Bash is the login shell (2026-12-22 decision: no Zsh migration).
+.bashrc
+.bash_profile
+.bash_logout
+.bash_history
+.profile
+.zshenv
+
+# Radicle local identity/state (machine state, never versioned).
+.radicle
+
+# Kodi media center home (userdata/playercorefactory.xml is linked from
+# Dotfiles; database, thumbnails and addon state stay here).
+.kodi

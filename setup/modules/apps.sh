@@ -1,4 +1,18 @@
 #!/usr/bin/env bash
+# Superwhisper dictation via Omarchy's native installer
+# (`omarchy install dictation superwhisper --background`): installs the
+# superwhisper-bin package, runs its user setup, selects it as the
+# dictation backend (~/.config/omarchy/defaults/dictation) and sets its
+# own shortcuts (toggle Ctrl+Alt+Space, hold none) so Omarchy's keys own
+# push-to-talk: hold Right Alt (Alt_R, or ISO_Level3_Shift long-press on
+# AltGr layouts — enabled by config/omarchy/keyboard-layouts in the
+# links module). Do not force a Superwhisper-side hold key here.
+#
+# rn-pad: latest GitHub release binary (rmnicola/rn-pad) downloaded to
+# ~/.local/bin/rn-pad with sha256 verification; the user service unit is
+# versioned in config/systemd/user/ (links module) and enabled/restarted
+# here when present.
+#
 # Native Rust chat clients from upstream GitHub releases, installed under
 # ~/.local (no root, no AUR): Yapfast (Discord) and ZapFast (WhatsApp),
 # both extracted from their Arch .pkg.tar.zst release assets.
@@ -18,19 +32,31 @@
 APPS_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rn-setup/apps"
 
 # install_pkg_from_release <repo> <asset-pattern> <label>
+# Skips the download when the installed binary is already the latest
+# release (marker file under ~/.local/state/rn-setup/apps/). Binaries are
+# replaced via rename, never truncated in place (running-app safe).
 install_pkg_from_release() {
   local repo="$1" pattern="$2" label="$3"
   local dest="$APPS_CACHE/$label"
-  mkdir -p -- "$dest"
+  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/rn-setup/apps/$label.version"
 
   if [[ ${DRY_RUN:-0} == 1 ]]; then
-    log "[dry-run] download $repo asset $pattern -> $dest (extrai p/ ~/.local)"
+    log "[dry-run] download $repo asset $pattern (latest) -> $dest (extrai p/ ~/.local; pula se ja atual)"
     return 0
   fi
 
   command -v gh >/dev/null 2>&1 || die "gh nao encontrado (necessario p/ baixar $label de $repo)"
   command -v zstd >/dev/null 2>&1 || command -v tar >/dev/null 2>&1 || die "tar/zstd nao encontrado"
 
+  local tag
+  tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
+  if [[ -n $tag && -f $marker && $(<"$marker") == "$tag" && -x $HOME/.local/bin/$label ]]; then
+    log "$label already current ($tag)"
+    return 0
+  fi
+
+  mkdir -p -- "$dest"
+  rm -f -- "$dest"/*.pkg.tar.zst "$dest"/*SHA256SUMS* "$dest"/*checksum* "$dest"/*checksums* 2>/dev/null || true
   gh release download --repo "$repo" --pattern "$pattern" --dir "$dest" --clobber \
     || die "download de $label ($repo) falhou"
 
@@ -38,29 +64,42 @@ install_pkg_from_release() {
   pkg=$(find "$dest" -maxdepth 1 -name '*.pkg.tar.zst' | head -1)
   [[ -n $pkg ]] || die "asset .pkg.tar.zst de $label nao encontrado em $dest"
 
-  # Verify against the release checksum file when one is published.
+  # Verify against the release checksum file when one is published; a
+  # published checksum file without an entry for this package is an error,
+  # and having no checksum file at all is a loud warning (never silent).
   gh release download --repo "$repo" --pattern '*SHA256SUMS*' --pattern '*checksums.txt' \
     --dir "$dest" --clobber >/dev/null 2>&1 || true
   local sums expected actual
-  sums=$(find "$dest" -maxdepth 1 -name '*checksum*' -o -maxdepth 1 -name '*SHA256SUMS*' | head -1)
+  sums=$(find "$dest" -maxdepth 1 \( -name '*checksum*' -o -name '*SHA256SUMS*' \) | head -1)
   if [[ -n $sums ]]; then
     expected=$(awk -v f="$(basename -- "$pkg")" '$2 == f || $2 == "*" f {print $1; exit}' "$sums")
-    if [[ -n $expected ]]; then
-      actual=$(sha256sum -- "$pkg" | cut -d' ' -f1)
-      [[ $actual == "$expected" ]] || die "sha256 de $label nao confere ($actual != $expected)"
-      log "sha256 ok: $label"
-    fi
+    [[ -n $expected ]] || die "checksum de $label publicado sem entrada p/ $(basename -- "$pkg"): $sums"
+    actual=$(sha256sum -- "$pkg" | cut -d' ' -f1)
+    [[ $actual == "$expected" ]] || die "sha256 de $label nao confere ($actual != $expected)"
+    log "sha256 ok: $label"
+  else
+    warn "sem checksum publicado p/ $label ($repo); prosseguindo sem verificacao"
   fi
 
-  local stage
+  local stage f
   stage=$(mktemp -d)
   tar -I zstd -xf "$pkg" -C "$stage" || die "extracao de $label falhou"
   mkdir -p -- "$HOME/.local/bin" "$HOME/.local/share/applications"
-  [[ -d $stage/usr/bin ]] && cp -a -- "$stage"/usr/bin/. "$HOME/.local/bin/"
+  if [[ -d $stage/usr/bin ]]; then
+    for f in "$stage"/usr/bin/*; do
+      [[ -e $f ]] || continue
+      install -m 0755 -- "$f" "$HOME/.local/bin/.$(basename -- "$f").new"
+      mv -f -- "$HOME/.local/bin/.$(basename -- "$f").new" "$HOME/.local/bin/$(basename -- "$f")"
+    done
+  fi
   [[ -d $stage/usr/share/applications ]] && cp -a -- "$stage"/usr/share/applications/. "$HOME/.local/share/applications/"
   [[ -d $stage/usr/share/icons ]] && { mkdir -p -- "$HOME/.local/share/icons"; cp -a -- "$stage"/usr/share/icons/. "$HOME/.local/share/icons/"; }
   [[ -d $stage/usr/share/pixmaps ]] && { mkdir -p -- "$HOME/.local/share/pixmaps"; cp -a -- "$stage"/usr/share/pixmaps/. "$HOME/.local/share/pixmaps/"; }
   rm -rf -- "$stage"
+  if [[ -n $tag ]]; then
+    mkdir -p -- "$(dirname -- "$marker")"
+    printf '%s\n' "$tag" > "$marker"
+  fi
   log "installed $label from $pkg"
 }
 
@@ -121,6 +160,52 @@ for base in (home / ".config/mozilla/firefox", home / ".mozilla/firefox"):
 PY
 }
 
+install_rn_pad() {
+  local dest="$APPS_CACHE/rn-pad"
+
+  if [[ ${DRY_RUN:-0} == 1 ]]; then
+    log "[dry-run] download rn-pad release (rmnicola/rn-pad) -> ~/.local/bin/rn-pad (verifica sha256)"
+    return 0
+  fi
+
+  command -v gh >/dev/null 2>&1 || die "gh nao encontrado (necessario p/ baixar rn-pad)"
+  mkdir -p -- "$dest"
+  # Skip download+restart entirely when the installed binary already
+  # matches the latest release checksum.
+  rm -f -- "$dest/rn-pad-linux-x86_64.sha256" 2>/dev/null || true
+  gh release download --repo rmnicola/rn-pad \
+    --pattern 'rn-pad-linux-x86_64.sha256' \
+    --dir "$dest" --clobber || die "download do checksum do rn-pad falhou"
+  local expected_rn_pad
+  expected_rn_pad=$(awk '{print $1; exit}' "$dest/rn-pad-linux-x86_64.sha256")
+  if [[ -x $HOME/.local/bin/rn-pad \
+    && $(sha256sum -- "$HOME/.local/bin/rn-pad" | cut -d' ' -f1) == "$expected_rn_pad" ]]; then
+    log "rn-pad already current (sha256 confere); servico nao reiniciado"
+    if systemctl --user cat rn-pad.service >/dev/null 2>&1; then
+      systemctl --user enable rn-pad.service >/dev/null 2>&1 \
+        || warn "nao consegui habilitar rn-pad.service"
+    fi
+    return 0
+  fi
+  gh release download --repo rmnicola/rn-pad \
+    --pattern 'rn-pad-linux-x86_64' --pattern 'rn-pad-linux-x86_64.sha256' \
+    --dir "$dest" --clobber || die "download do rn-pad falhou"
+  (cd "$dest" && sha256sum -c rn-pad-linux-x86_64.sha256 >/dev/null) \
+    || die "sha256 do rn-pad nao confere"
+  log "sha256 ok: rn-pad"
+  mkdir -p -- "$HOME/.local/bin"
+  # Install via rename so a running rn-pad is not truncated mid-write.
+  install -m 0755 -- "$dest/rn-pad-linux-x86_64" "$HOME/.local/bin/.rn-pad.new"
+  mv -f -- "$HOME/.local/bin/.rn-pad.new" "$HOME/.local/bin/rn-pad"
+  if systemctl --user cat rn-pad.service >/dev/null 2>&1; then
+    systemctl --user enable rn-pad.service >/dev/null 2>&1 \
+      || warn "nao consegui habilitar rn-pad.service"
+    systemctl --user restart rn-pad.service \
+      || warn "nao consegui reiniciar rn-pad.service (rode: systemctl --user restart rn-pad)"
+  fi
+  log "installed rn-pad -> ~/.local/bin/rn-pad"
+}
+
 configure_firefox_theme() {
   # System-auto theme follows Omarchy's light/dark by itself (see header);
   # the pref lives in the profile's user.js and applies at next launch, so a
@@ -145,23 +230,60 @@ configure_firefox_theme() {
   log "firefox: tema system-auto em $userjs (vale no proximo launch)"
 }
 
+install_superwhisper() {
+  local backend_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
+
+  if pacman -Q superwhisper-bin >/dev/null 2>&1 \
+    && [[ -f $backend_file && $(<"$backend_file") == superwhisper ]]; then
+    log "superwhisper dictation already installed (backend superwhisper)"
+    return 0
+  fi
+
+  if [[ ${DRY_RUN:-0} == 1 ]]; then
+    log "[dry-run] install Superwhisper dictation (omarchy install dictation superwhisper --background)"
+    return 0
+  fi
+
+  command -v omarchy >/dev/null 2>&1 \
+    || die "omarchy nao encontrado (necessario p/ instalar o backend de dictation Superwhisper)"
+  log "installing Superwhisper dictation (omarchy install dictation superwhisper --background)"
+  omarchy install dictation superwhisper --background \
+    || die "instalacao do Superwhisper dictation falhou"
+  pacman -Q superwhisper-bin >/dev/null 2>&1 \
+    || die "superwhisper-bin nao ficou instalado"
+  [[ -f $backend_file && $(<"$backend_file") == superwhisper ]] \
+    || die "backend de dictation nao ficou 'superwhisper': $backend_file"
+  log "superwhisper dictation ok (backend superwhisper; Right Alt PTT via Omarchy)"
+}
+
 module_apps() {
+  install_superwhisper
+  install_rn_pad
   install_firefox
   configure_firefox_theme
   install_pkg_from_release "yapfast/yapfast" '*x86_64.pkg.tar.zst' "yapfast"
   install_pkg_from_release "crmne/zapfast" 'zapfast-*-x86_64.pkg.tar.zst' "zapfast"
 
   if [[ ${DRY_RUN:-0} == 1 ]]; then
-    log "[dry-run] verify ~/.local/bin/yapfast e ~/.local/bin/zapfast executaveis e firefox instalado"
+    log "[dry-run] verify ~/.local/bin/yapfast, ~/.local/bin/zapfast e ~/.local/bin/rn-pad executaveis, firefox e Superwhisper dictation instalados"
     return 0
   fi
   [[ -x $HOME/.local/bin/yapfast ]] || die "yapfast nao ficou executavel em ~/.local/bin/yapfast"
   [[ -x $HOME/.local/bin/zapfast ]] || die "zapfast nao ficou executavel em ~/.local/bin/zapfast"
-  log "apps ok: firefox (pacman) + yapfast (Discord) e zapfast (WhatsApp) em ~/.local/bin"
+  [[ -x $HOME/.local/bin/rn-pad ]] || die "rn-pad nao ficou executavel em ~/.local/bin/rn-pad"
+  log "apps ok: Superwhisper dictation + rn-pad + firefox (pacman) + yapfast (Discord) e zapfast (WhatsApp) em ~/.local/bin"
 }
 
 verify_apps() {
-  local failed=0 profile
+  local failed=0 profile backend_file
+  backend_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
+  if pacman -Q superwhisper-bin >/dev/null 2>&1 \
+    && [[ -f $backend_file && $(<"$backend_file") == superwhisper ]]; then
+    log "superwhisper dictation ok (superwhisper-bin + backend superwhisper)"
+  else
+    warn "superwhisper dictation missing (rode: ./setup.sh --only apps)"
+    failed=1
+  fi
   if pacman -Q firefox >/dev/null 2>&1; then
     log "app ok: firefox (pacman)"
   else
@@ -176,7 +298,7 @@ verify_apps() {
       warn "firefox theme: pref system-auto ausente em $profile/user.js (rode: ./setup.sh --only apps)"
     fi
   fi
-  for bin in yapfast zapfast; do
+  for bin in yapfast zapfast rn-pad; do
     if [[ -x $HOME/.local/bin/$bin ]]; then
       log "app ok: ~/$bin"
     else

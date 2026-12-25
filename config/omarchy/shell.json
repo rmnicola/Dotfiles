@@ -1,13 +1,17 @@
 {
   "bar": {
-    "background": "glassy",
+    "background": "none",
     "id": "rnicola.bar",
     "layout": {
       "center": [
         {
+          "id": "rnicola.clock",
+          "calendarView": "week",
+          "face": "leaf",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "omarchy.clock",
+          "language": "pt",
+          "rightClick": "format",
           "verticalFormat": "HH\nmm"
         }
       ],
@@ -53,10 +57,10 @@
       ],
       "left": [
         {
-          "id": "omarchy.menu"
+          "id": "rnicola.menu"
         },
         {
-          "id": "omarchy.workspaces"
+          "id": "rnicola.workspaces"
         }
       ],
       "right": [
@@ -76,7 +80,12 @@
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "omarchy.agents"
+          "id": "omarchy.agents",
+          "providers": {
+            "agy": {
+              "enabled": false
+            }
+          }
         },
         {
           "id": "omarchy.mv7plus"
@@ -131,13 +140,13 @@
   },
   "plugins": [
     {
-      "id": "rnicola.aircon"
-    },
-    {
       "id": "rnicola.dock"
     },
     {
       "id": "rnicola.idle"
+    },
+    {
+      "id": "rnicola.aircon"
     }
   ],
   "version": 1
