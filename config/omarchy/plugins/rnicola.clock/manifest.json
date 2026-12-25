@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "rnicola.clock",
+  "name": "Relógio",
+  "version": "1.0.0",
+  "author": "rnicola",
+  "description": "Relógio da barra vertical sobre o plugin tmn73.calendar (Google Calendar)",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Relógio",
+    "description": "Relógio da barra vertical sobre o plugin tmn73.calendar (Google Calendar)",
+    "category": "Time",
+    "allowMultiple": false
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.clock"
+  }
+}

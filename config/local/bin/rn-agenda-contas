@@ -1,0 +1,169 @@
+#!/usr/bin/python3
+"""Prepara contas do Google no Evolution, só com a agenda.
+
+O calendário da barra (rnicola.clock / tmn73.calendar) lê as agendas pelo
+Evolution Data Server. Este programa pergunta nome e e-mail de cada conta e
+grava a descrição dela em ~/.config/evolution/sources (0600). Na primeira vez,
+também liga o painel ao Evolution e a sincronização de 5 em 5 minutos. Nenhuma
+senha passa por aqui: o login é feito pelo próprio Evolution.
+
+Depois do login, `rn-agenda-contas --padrao Inteli` faz da agenda principal
+dessa conta o destino dos eventos novos, no Evolution e no campo "Novo…" do
+painel (que lê ~/.local/state/omarchy/calendar-default-account), e desativa a agenda local
+"Personal", que não vai para o Google, se ela estiver vazia.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SOURCE = """[Data Source]
+DisplayName={name}
+Enabled=true
+Parent=
+
+[Collection]
+BackendName=google
+Identity={email}
+CalendarEnabled=true
+ContactsEnabled=false
+MailEnabled=false
+
+[Authentication]
+Method=Google
+User={email}
+Host=www.google.com
+RememberPassword=true
+"""
+
+
+# Os lembretes são do painel; os do Evolution repetiriam cada aviso. As duas
+# primeiras travam a primeira abertura com perguntas sobre e-mail.
+SETTINGS = (
+    ("org.gnome.evolution.mail", "show-startup-wizard"),
+    ("org.gnome.evolution.mail", "prompt-check-if-default-mailer"),
+    ("org.gnome.evolution-data-server.calendar", "notify-enable-display"),
+    ("org.gnome.evolution-data-server.calendar", "notify-enable-audio"),
+)
+
+
+def write_private(path, text):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        stream.write(text)
+
+
+def connect_panel(base, identity):
+    """Aponta o painel para o Evolution, se ele ainda não tiver uma fonte."""
+    config = base / "omarchy" / "calendar-sync.json"
+    if not config.exists():
+        config.parent.mkdir(parents=True, exist_ok=True)
+        write_private(config, json.dumps({
+            "backend": "eds",
+            "write": False,
+            "identity": identity,
+            "window": {"pastDays": 31, "futureDays": 365},
+            "calendars": {"include": [], "exclude": ["Holidays in Brazil", "Birthdays & Anniversaries", "Personal"]},
+        }, indent=2, ensure_ascii=False) + "\n")
+    shipped = base / "omarchy" / "plugins" / "tmn73.calendar" / "sync" / "systemd"
+    if not shipped.is_dir():
+        print("Falta o plugin do calendário: rn-setup apply --only calendar")
+        return
+    units = base / "systemd" / "user"
+    units.mkdir(parents=True, exist_ok=True)
+    for kind in ("service", "timer"):
+        target = units / f"omarchy-calendar-sync.{kind}"
+        if not target.exists():
+            shutil.copyfile(shipped / target.name, target)
+
+
+def set_default(account):
+    import gi
+
+    gi.require_version("EDataServer", "1.2")
+    gi.require_version("ECal", "2.0")
+    from gi.repository import ECal, EDataServer
+
+    registry = EDataServer.SourceRegistry.new_sync(None)
+    main_calendar = None
+    for source in registry.list_sources("Calendar"):
+        parent = registry.ref_source(source.get_parent()) if source.get_parent() else None
+        if parent is None or parent.get_display_name() != account or not parent.has_extension("Collection"):
+            continue
+        # A agenda principal de uma conta do Google leva o e-mail dela no nome.
+        if source.get_display_name() == parent.get_extension("Collection").get_identity():
+            main_calendar = source
+    if main_calendar is None:
+        sys.exit(f"Não achei a agenda principal da conta {account}. Você já fez o login nela no Evolution?")
+    registry.set_default_calendar(main_calendar)
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "omarchy"
+    state.mkdir(parents=True, exist_ok=True)
+    chosen = state / "calendar-default-account"
+    chosen.unlink(missing_ok=True)
+    write_private(chosen, main_calendar.get_display_name() + "\n")
+    print(f"Eventos novos vão para {account}.")
+
+    local = registry.ref_source("system-calendar")
+    if local is None or not local.get_enabled():
+        return
+    client = ECal.Client.connect_sync(local, ECal.ClientSourceType.EVENTS, 10, None)
+    _ok, events = client.get_object_list_sync("#t", None)
+    if events:
+        print(f'A agenda local "Personal" tem {len(events)} evento(s) e continua ativa.')
+        return
+    local.set_enabled(False)
+    local.write_sync(None)
+    print('Agenda local "Personal" desativada.')
+
+
+def ask(prompt):
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--padrao":
+        set_default(sys.argv[2])
+        return
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    folder = base / "evolution" / "sources"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    print("Uma conta por vez. Deixe o nome vazio para terminar.\n")
+    added = []
+    while True:
+        name = ask("Nome da conta (ex.: Inteli, Pessoal): ")
+        if not name:
+            break
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        email = ask("E-mail: ")
+        if not slug or not name.isprintable() or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            print("  Nome ou e-mail inválido, nada gravado.\n")
+            continue
+        path = folder / f"google-{slug}.source"
+        if path.exists():
+            print(f"  Já existe uma conta com esse nome ({path}).\n")
+            continue
+        write_private(path, SOURCE.format(name=name, email=email))
+        print("  Conta preparada.\n")
+        added.append(email)
+    if added:
+        connect_panel(base, added[0])
+    if added and "--sem-abrir" not in sys.argv[1:]:
+        for schema, key in SETTINGS:
+            subprocess.run(["gsettings", "set", schema, key, "false"], check=False)
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+        subprocess.run(["systemctl", "--user", "enable", "--now", "omarchy-calendar-sync.timer"], check=False)
+        print("Abrindo o Evolution. Entre em cada conta quando ele pedir. Depois, rode:")
+        print("  rn-agenda-contas --padrao NOME-DA-CONTA")
+        subprocess.Popen(["evolution", "-c", "calendar"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+if __name__ == "__main__":
+    main()

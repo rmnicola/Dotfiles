@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "rnicola.menu",
+  "name": "Botão do menu",
+  "version": "1.0.0",
+  "author": "rnicola",
+  "description": "Um ensō no lugar do logo, abrindo o menu do Omarchy",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Botão do menu",
+    "description": "Um ensō no lugar do logo, abrindo o menu do Omarchy",
+    "category": "Compositor",
+    "allowMultiple": false
+  }
+}
