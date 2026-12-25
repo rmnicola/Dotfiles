@@ -46,7 +46,9 @@ Item {
   // Per-monitor auto-hide for the TV: the TV's bar (the right-side sidebar)
   // is only shown on an empty workspace. Once its active workspace has a
   // window, hide that screen's bar and free the reserved strip so the window
-  // can occupy the whole TV.
+  // can occupy the whole TV. The pointer at the bar's edge brings it back,
+  // and the windows make room, unless one is fullscreen (see BarPanel's
+  // peeking).
   function isTvMonitor(monitor) {
     return !!monitor && String(monitor.description || "").indexOf("LG TV") !== -1
   }
@@ -1968,8 +1970,28 @@ Item {
   component BarPanel: PanelWindow {
     id: barWindow
 
-    readonly property bool autoHidden: root.screenAutoHidden(screen)
+    // The TV's bar gives way to windows, and peeks out beside them while the
+    // pointer is at its edge, on it, or in a panel opened from it.
+    readonly property bool yielding: root.screenAutoHidden(screen)
+    readonly property bool peekAllowed: yielding && !root.barHidden && !underFullscreen
+    readonly property bool peekHeld: stripHover.hovered || dragActive
+      || (root.activePopout !== null && root.targetBelongsToWindow(root.activePopout, barWindow))
+    property bool peeking: false
+    readonly property bool autoHidden: yielding && !peeking
     readonly property bool effectivelyHidden: root.barHidden || autoHidden
+    // Parked for a peek, it leaves one clear pixel to feel the pointer with.
+    readonly property int parkedBy: surfaceThickness - (peekAllowed ? 1 : 0)
+
+    onPeekAllowedChanged: if (!peekAllowed) peeking = false
+    onPeekHeldChanged: peekTimer.restart()
+
+    // A moment before showing, so a pointer passing by doesn't call it, and a
+    // longer one before hiding, so a slip off its edge doesn't lose it.
+    Timer {
+      id: peekTimer
+      interval: barWindow.peekHeld ? 100 : 400
+      onTriggered: barWindow.peeking = barWindow.peekAllowed && barWindow.peekHeld
+    }
 
     onWidthChanged: root.noteWidgetsMoved()
     onHeightChanged: root.noteWidgetsMoved()
@@ -1988,7 +2010,9 @@ Item {
     // An explicit zone instead of Auto, so it moves with the surface's
     // thickness in the same commit (settle below).
     exclusionMode: barWindow.effectivelyHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
-    exclusiveZone: surfaceThickness
+    // None while the TV's bar is away. A peek takes its zone back, so the
+    // windows move aside for the bar instead of ending up under it.
+    exclusiveZone: autoHidden ? 0 : surfaceThickness
 
     // sameWindow, not identity: the drag records the QsWindow interface of
     // the slot's window, which is not this PanelWindow object itself.
@@ -1999,10 +2023,10 @@ Item {
     // thick a notch floor makes it.
     // qmllint disable unresolved-type
     margins {
-      top: barWindow.effectivelyHidden && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
-      bottom: barWindow.effectivelyHidden && barWindow.surfaceEdge === "bottom" ? -barWindow.surfaceThickness : 0
-      left: barWindow.effectivelyHidden && barWindow.surfaceEdge === "left" ? -barWindow.surfaceThickness : 0
-      right: barWindow.effectivelyHidden && barWindow.surfaceEdge === "right" ? -barWindow.surfaceThickness : 0
+      top: barWindow.effectivelyHidden && barWindow.surfaceEdge === "top" ? -barWindow.parkedBy : 0
+      bottom: barWindow.effectivelyHidden && barWindow.surfaceEdge === "bottom" ? -barWindow.parkedBy : 0
+      left: barWindow.effectivelyHidden && barWindow.surfaceEdge === "left" ? -barWindow.parkedBy : 0
+      right: barWindow.effectivelyHidden && barWindow.surfaceEdge === "right" ? -barWindow.parkedBy : 0
     }
     // qmllint enable unresolved-type
 
@@ -2193,7 +2217,9 @@ Item {
     // The bar itself, along its screen edge.
     Item {
       id: barStrip
-      opacity: barWindow.settle === "" && !barWindow.resizeDue ? 1 : 0
+      opacity: barWindow.settle === "" && !barWindow.resizeDue && !barWindow.autoHidden ? 1 : 0
+
+      HoverHandler { id: stripHover }
 
       x: root.position === "right" ? parent.width - barWindow.thickness : 0
       y: root.position === "bottom" ? parent.height - barWindow.thickness : 0
@@ -3444,7 +3470,8 @@ Item {
         readonly property int inset: Style.space(2)
 
         visible: opacity > 0
-        opacity: slot.panelOpen && !slot.dragSource ? 0.9 : 0
+        // A widget that fills the width of the bar can ask for no mark.
+        opacity: slot.panelOpen && !slot.dragSource && !(slot.activeItem && slot.activeItem.hidesPanelIndicator === true) ? 0.9 : 0
         color: Commons.Color.accent
         radius: Math.min(width, height) / 2
         width: root.vertical ? Style.space(2) : slot.panelIndicatorExtent
