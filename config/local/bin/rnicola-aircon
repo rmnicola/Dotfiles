@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""LG ThinQ Connect air-conditioner helper for the Omarchy bar plugin.
+
+Reads the personal access token from ~/.config/omarchy/aircon/token and a
+stable client id from ~/.config/omarchy/aircon/client-id (both created by
+rnicola-aircon-token). Stdlib only.
+
+Commands:
+  validate                         List devices briefly (token check)
+  devices                          Raw device list (JSON)
+  status [--refresh]               Normalized AC status (cached)
+  profile <deviceId>               Raw device profile
+  state <deviceId>                 Raw device state
+  control <deviceId> power on|off
+  control <deviceId> temp <delta-or-value>   (+1/-1 delta, else absolute C)
+  control <deviceId> louver up|down|<step>
+  control <deviceId> swing on|off
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+API_KEY = "v6GFvkweNo7DK7yD3ylIZ9w52aKBU0eJ7wLXkSR3"
+REGION_BY_COUNTRY = {
+    "BR": "aic", "US": "aic", "CA": "aic", "MX": "aic", "AR": "aic", "CL": "aic",
+    "CO": "aic", "PE": "aic", "UY": "aic", "PY": "aic", "BO": "aic",
+    "KR": "kic", "JP": "kic", "CN": "kic", "TW": "kic", "HK": "kic",
+    "IN": "kic", "AU": "kic", "SG": "kic", "TH": "kic", "VN": "kic",
+}
+
+
+def config_dir() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    override = os.environ.get("AIRCON_CONFIG_DIR")
+    return Path(override) if override else base / "omarchy" / "aircon"
+
+
+def state_dir() -> Path:
+    xdg = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".local" / "state"
+    override = os.environ.get("AIRCON_STATE_DIR")
+    return Path(override) if override else base / "omarchy" / "aircon"
+
+
+def ensure_client_id() -> str:
+    path = config_dir() / "client-id"
+    try:
+        value = path.read_text(encoding="utf-8").strip()
+        if value:
+            return value
+    except OSError:
+        pass
+    value = str(uuid.uuid4())
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(value + "\n", encoding="utf-8")
+        os.chmod(tmp, 0o600)
+        tmp.replace(path)
+    except OSError:
+        pass
+    return value
+
+
+def read_token() -> str:
+    path = config_dir() / "token"
+    try:
+        token = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        token = ""
+    if not token:
+        raise RuntimeError(
+            "LG ThinQ token not found (expected ~/.config/omarchy/aircon/token; "
+            "run: rnicola-aircon-token)"
+        )
+    return token
+
+
+def api_base(country: str) -> str:
+    override = os.environ.get("AIRCON_API_BASE")
+    if override:
+        return override.rstrip("/")
+    region = REGION_BY_COUNTRY.get(country.upper(), "aic")
+    return f"https://api-{region}.lgthinq.com"
+
+
+def message_id() -> str:
+    return base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode("utf-8")
+
+
+class ThinQError(RuntimeError):
+    def __init__(self, code: str, message: str):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+
+
+def request(method: str, endpoint: str, payload: object = None, timeout: float = 15.0) -> object:
+    country = os.environ.get("LG_THINQ_COUNTRY", "BR").upper()
+    headers = {
+        "Authorization": f"Bearer {read_token()}",
+        "x-country": country,
+        "x-message-id": message_id(),
+        "x-client-id": ensure_client_id(),
+        "x-api-key": API_KEY,
+        "x-service-phase": "OP",
+        "Accept": "application/json",
+    }
+    data = None
+    if method == "POST" and payload is not None:
+        headers["x-conditional-control"] = "true"
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"{api_base(country)}/{endpoint.lstrip('/')}",
+        data=data,
+        headers=headers,
+        method=method,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")
+        try:
+            err = json.loads(body).get("error") or {}
+        except ValueError:
+            err = {}
+        raise ThinQError(str(err.get("code", exc.code)), str(err.get("message", body[:300]))) from exc
+    except urllib.error.URLError as exc:
+        raise ThinQError("NETWORK", str(exc.reason)) from exc
+    try:
+        parsed = json.loads(body) if body else {}
+    except ValueError as exc:
+        raise ThinQError("BAD_RESPONSE", body[:300]) from exc
+    if isinstance(parsed, dict) and "response" in parsed:
+        return parsed.get("response")
+    return parsed
+
+
+def device_id_of(device: dict) -> str:
+    for key in ("deviceId", "deviceID", "id", "device_id"):
+        value = device.get(key)
+        if value:
+            return str(value)
+    return ""
+
+
+def device_name_of(device: dict) -> str:
+    for key in ("alias", "modelName", "name", "deviceName"):
+        value = device.get(key)
+        if value:
+            return str(value)
+    return device_id_of(device)
+
+
+def is_aircon(device: dict) -> bool:
+    dtype = str(device.get("deviceType") or device.get("type") or "")
+    if not dtype:
+        return True
+    return "AIR_CONDITIONER" in dtype.upper() or "AIR_CON" in dtype.upper()
+
+
+def get_devices() -> list:
+    result = request("GET", "devices")
+    if isinstance(result, list):
+        return result
+    if isinstance(result, dict):
+        for key in ("devices", "list", "result"):
+            if isinstance(result.get(key), list):
+                return result[key]
+    return []
+
+
+def get_profile(device_id: str) -> dict:
+    result = request("GET", f"devices/{device_id}/profile")
+    return result if isinstance(result, dict) else {}
+
+
+def get_state(device_id: str) -> dict:
+    result = request("GET", f"devices/{device_id}/state")
+    return result if isinstance(result, dict) else {}
+
+
+def profile_property(profile: dict, resource: str, prop: str) -> dict | None:
+    props = ((profile.get("property") or {}).get(resource) or {})
+    if isinstance(props, list):
+        return None
+    value = props.get(prop)
+    return value if isinstance(value, dict) else None
+
+
+def writable_values(profile: dict, resource: str, prop: str):
+    entry = profile_property(profile, resource, prop)
+    if not entry:
+        return None
+    mode = entry.get("mode") or []
+    if "w" not in mode:
+        return None
+    value = entry.get("value") or {}
+    return value.get("w")
+
+
+def first_temperature_entry(state: dict) -> dict:
+    temps = state.get("temperatureInUnits")
+    entries: list = []
+    if isinstance(temps, list):
+        entries = [t for t in temps if isinstance(t, dict)]
+    elif isinstance(temps, dict):
+        entries = [temps]
+    if not entries:
+        return {}
+    for entry in entries:
+        if str(entry.get("unit", "C")).upper() == "C":
+            return entry
+    return entries[0]
+
+
+def normalize_status(device: dict, state: dict, profile: dict) -> dict:
+    operation = state.get("operation") or {}
+    job = state.get("airConJobMode") or {}
+    airflow = state.get("airFlow") or {}
+    winddir = state.get("windDirection") or {}
+    temps = first_temperature_entry(state)
+
+    op_mode = str(operation.get("airConOperationMode") or "")
+    on = op_mode.upper() != "OFF" and op_mode != ""
+    if not op_mode and str(job.get("currentJobMode") or "").upper() == "OFF":
+        on = False
+
+    step_range = writable_values(profile, "airFlow", "windStep")
+    temp_range = writable_values(profile, "temperatureInUnits", "targetTemperatureC") or {}
+    return {
+        "id": device_id_of(device),
+        "name": device_name_of(device),
+        "modelName": str(device.get("modelName") or ""),
+        "deviceType": str(device.get("deviceType") or ""),
+        "on": on,
+        "operationMode": op_mode or None,
+        "mode": job.get("currentJobMode"),
+        "currentTemp": temps.get("currentTemperature"),
+        "targetTemp": temps.get("targetTemperature", temps.get("targetTemperatureC")),
+        "unit": str(temps.get("unit") or "C"),
+        "tempMin": temps.get("minTargetTemperature", temp_range.get("min") if isinstance(temp_range, dict) else None),
+        "tempMax": temps.get("maxTargetTemperature", temp_range.get("max") if isinstance(temp_range, dict) else None),
+        "windStep": airflow.get("windStep"),
+        "windStepRange": step_range if isinstance(step_range, dict) else None,
+        "windStrength": airflow.get("windStrength") or airflow.get("windStrengthDetail"),
+        "swingUpDown": winddir.get("rotateUpDown"),
+        "swingLeftRight": winddir.get("rotateLeftRight"),
+    }
+
+
+def cache_paths() -> tuple[Path, Path]:
+    directory = state_dir()
+    return directory / "status.json", directory / "profiles.json"
+
+
+def load_cache() -> dict | None:
+    path, _ = cache_paths()
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    except ValueError:
+        return None
+
+
+def save_status_cache(payload: dict) -> None:
+    path, _ = cache_paths()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def load_profiles() -> dict:
+    _, path = cache_paths()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_profiles(profiles: dict) -> None:
+    _, path = cache_paths()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(profiles, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def fetch_status(force_profile: bool = False) -> dict:
+    devices = [d for d in get_devices() if is_aircon(d)]
+    profiles = {} if force_profile else load_profiles()
+    summaries = []
+    for device in devices:
+        did = device_id_of(device)
+        if not did:
+            continue
+        profile = profiles.get(did)
+        if not isinstance(profile, dict) or not profile:
+            profile = get_profile(did)
+            profiles[did] = profile
+        state = get_state(did)
+        summaries.append(normalize_status(device, state, profile))
+    save_profiles(profiles)
+    payload = {"devices": summaries, "fetchedAt": int(time.time())}
+    save_status_cache(payload)
+    return payload
+
+
+def status(force: bool = False) -> dict:
+    if not force:
+        cached = load_cache()
+        if cached and int(time.time()) - int(cached.get("fetchedAt") or 0) < 120:
+            return cached
+    return fetch_status()
+
+
+def control_payload(device_id: str, action: str, value: str | None) -> dict:
+    profile = load_profiles().get(device_id)
+    if not isinstance(profile, dict) or not profile:
+        profile = get_profile(device_id)
+        profiles = load_profiles()
+        profiles[device_id] = profile
+        save_profiles(profiles)
+    state = get_state(device_id)
+    summary = normalize_status({"deviceId": device_id}, state, profile)
+
+    if action == "power":
+        wanted = (value or "").upper()
+        if wanted not in ("ON", "OFF"):
+            raise ThinQError("BAD_REQUEST", "power expects on|off")
+        allowed = writable_values(profile, "operation", "airConOperationMode") or []
+        if allowed and wanted not in allowed:
+            raise ThinQError("NOT_SUPPORTED_FEATURE", f"power value {wanted} not in {allowed}")
+        return {"operation": {"airConOperationMode": wanted}}
+
+    if action == "temp":
+        if value is None:
+            raise ThinQError("BAD_REQUEST", "temp expects a delta (+1/-1) or a value")
+        current = summary.get("targetTemp")
+        if str(value).startswith(("+", "-")):
+            if current is None:
+                raise ThinQError("INVALID_DEVICE_STATUS", "target temperature unknown; refresh status first")
+            target = float(current) + float(value)
+        else:
+            target = float(value)
+        low = summary.get("tempMin")
+        high = summary.get("tempMax")
+        if isinstance(low, (int, float)):
+            target = max(float(low), target)
+        if isinstance(high, (int, float)):
+            target = min(float(high), target)
+        if float(target).is_integer():
+            target = int(target)
+        return {"temperatureInUnits": {"targetTemperature": target, "unit": str(summary.get("unit") or "C")}}
+
+    if action == "louver":
+        current = summary.get("windStep")
+        if value in ("up", "down"):
+            if not isinstance(current, (int, float)):
+                raise ThinQError("INVALID_DEVICE_STATUS", "windStep unknown; refresh status first")
+            step = int(current) + (1 if value == "up" else -1)
+            rng = summary.get("windStepRange") or {}
+            if isinstance(rng.get("min"), (int, float)):
+                step = max(int(rng["min"]), step)
+            if isinstance(rng.get("max"), (int, float)):
+                step = min(int(rng["max"]), step)
+        else:
+            step = int(float(value))  # type: ignore[arg-type]
+        return {"airFlow": {"windStep": step}}
+
+    if action == "swing":
+        if (value or "").lower() not in ("on", "off"):
+            raise ThinQError("BAD_REQUEST", "swing expects on|off")
+        return {"windDirection": {"rotateUpDown": (value or "").lower() == "on"}}
+
+    raise ThinQError("BAD_REQUEST", f"unknown action {action}")
+
+
+def emit(obj: object) -> None:
+    print(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+
+
+def main(argv: list[str]) -> int:
+    try:
+        if not argv:
+            raise ThinQError("BAD_REQUEST", __doc__ or "missing command")
+        cmd = argv[0]
+        if cmd == "validate":
+            devices = get_devices()
+            emit({"ok": True, "devices": len(devices), "airConditioners": len([d for d in devices if is_aircon(d)])})
+            return 0
+        if cmd == "devices":
+            emit(get_devices())
+            return 0
+        if cmd == "status":
+            emit(status(force="--refresh" in argv[1:]))
+            return 0
+        if cmd == "profile" and len(argv) >= 2:
+            emit(get_profile(argv[1]))
+            return 0
+        if cmd == "state" and len(argv) >= 2:
+            emit(get_state(argv[1]))
+            return 0
+        if cmd == "control" and len(argv) >= 3:
+            device_id, action = argv[1], argv[2]
+            value = argv[3] if len(argv) >= 4 else None
+            payload = control_payload(device_id, action, value)
+            request("POST", f"devices/{device_id}/control", payload)
+            emit(fetch_status())
+            return 0
+        raise ThinQError("BAD_REQUEST", f"usage: {argv[0]} validate|devices|status|profile <id>|state <id>|control <id> <power|temp|louver|swing> [value]")
+    except ThinQError as exc:
+        emit({"ok": False, "error": exc.code, "message": exc.message})
+        return 1
+    except RuntimeError as exc:
+        emit({"ok": False, "error": "CONFIG", "message": str(exc)})
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

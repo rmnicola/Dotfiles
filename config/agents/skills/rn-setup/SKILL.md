@@ -298,6 +298,27 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   (mais `echo 0 > /sys/bus/usb/devices/1-5/authorized`); agora só existe o
   Realtek como controlador (hci4), painel e CLI alinhados. Reproduzir em
   máquina nova com o arquivo versionado em `config/udev/60-disable-onboard-bluetooth.rules`.
+- **Ar-condicionado LG ThinQ na barra (desktop, 2026-12-25):** plugin
+  `rnicola.aircon` (`config/omarchy/plugins/rnicola.aircon` →
+  `~/.config/omarchy/plugins/rnicola.aircon`, ligado em
+  `config/omarchy/shell.json` na seção `right` antes de `omarchy.monitor`)
+  com popup para escolher entre os 4 aparelhos, ligar/desligar, temperatura
+  +/- e posição da pá (▲▼/`windStep` + oscilar `rotateUpDown`). A lógica fica
+  no helper Python (stdlib) `config/local/bin/rnicola-aircon` (→
+  `~/.local/bin/rnicola-aircon`): API oficial ThinQ Connect
+  `https://api-aic.lgthinq.com` (BR), headers `Bearer`, `x-country`,
+  `x-client-id`, `x-message-id`, `x-api-key`, `x-service-phase`; comandos
+  `validate|devices|status|profile|state|control` com cache em
+  `~/.local/state/omarchy/aircon/`. O segredo fica **fora do git** em
+  `~/.config/omarchy/aircon/token` (0600) + `client-id` persistente.
+  Captura no setup: módulo `aircon` (`setup/modules/aircon.sh`, no fluxo
+  padrão após `apps`) chama `config/local/bin/rnicola-aircon-token`, que abre
+  ao mesmo tempo a aba do PAT (https://connect-pat.lgthinq.com/tokens) e uma
+  página local `127.0.0.1` (porta aleatória, nonce) para colar o token,
+  valida em `/devices` e só então salva; em run não-interativo apenas avisa.
+  Testado: captura salva token 0600 (teste com `--skip-validate`), módulo
+  não-interativo não abre browser, `agent look plugin` OK; falta o usuário
+  colar o PAT real e validar ligar/desligar/temperatura/pá nos 4 aparelhos.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há

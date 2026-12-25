@@ -33,3 +33,6 @@ local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 omarchy/hooks/theme-set.d/98-app-icons .config/omarchy/hooks/theme-set.d/98-app-icons
 hypr/hyprland.lua           .config/hypr/hyprland.lua
 hypr/apps.lua               .config/hypr/apps.lua
+omarchy/plugins/rnicola.aircon .config/omarchy/plugins/rnicola.aircon
+local/bin/rnicola-aircon .local/bin/rnicola-aircon
+local/bin/rnicola-aircon-token .local/bin/rnicola-aircon-token

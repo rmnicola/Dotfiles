@@ -85,6 +85,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "rnicola.aircon"
+        },
+        {
           "id": "omarchy.monitor"
         },
         {
@@ -127,6 +130,9 @@
     "screensaver": 180
   },
   "plugins": [
+    {
+      "id": "rnicola.aircon"
+    },
     {
       "id": "rnicola.dock"
     },

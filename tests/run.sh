@@ -224,6 +224,75 @@ test_hardware_module() {
     || fail_test "dry-run installed hardware rule"
 }
 
+test_aircon_capture() {
+  local tmp url pid page nonce tokenfile
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export AIRCON_CONFIG_DIR="$HOME/.config/omarchy/aircon"
+  export AIRCON_SKIP_VALIDATION=1
+  mkdir -p -- "$HOME"
+
+  python3 -m py_compile "$TEST_ROOT/config/local/bin/rnicola-aircon" \
+    "$TEST_ROOT/config/local/bin/rnicola-aircon-token" \
+    || fail_test "aircon python syntax failed"
+
+  "$TEST_ROOT/config/local/bin/rnicola-aircon-token" --check-only >/dev/null 2>&1 \
+    && fail_test "--check-only passed without a token"
+
+  "$TEST_ROOT/config/local/bin/rnicola-aircon-token" --no-browser --skip-validate --timeout 15 \
+    >"$tmp/server.log" 2>&1 &
+  pid=$!
+
+  for _ in $(seq 1 40); do
+    grep -q "paste your LG ThinQ PAT" "$tmp/server.log" 2>/dev/null && break
+    sleep 0.1
+  done
+  url=$(grep -o 'http://127.0.0.1:[0-9]*/?k=[^ ]*' "$tmp/server.log" | head -1)
+  [[ -n $url ]] || { kill "$pid" 2>/dev/null || true; fail_test "capture server did not print its URL: $(cat "$tmp/server.log")"; }
+
+  page=$(curl -fsS "$url") || fail_test "capture page did not load"
+  grep -q 'name="pat"' <<<"$page" || fail_test "capture form missing pat field"
+  nonce=$(grep -o 'name="k" value="[^"]*"' <<<"$page" | sed 's/.*value="//; s/"//')
+  [[ -n $nonce ]] || fail_test "capture form missing nonce"
+
+  curl -fsS -X POST --data-urlencode "pat=test-token-123" --data-urlencode "k=$nonce" \
+    "${url%%\?*}/" >/dev/null || fail_test "capture POST failed"
+
+  wait "$pid" || fail_test "capture server exited nonzero: $(cat "$tmp/server.log")"
+  tokenfile="$AIRCON_CONFIG_DIR/token"
+  [[ -f $tokenfile ]] || fail_test "capture did not save the token"
+  [[ $(cat "$tokenfile") == "test-token-123" ]] || fail_test "saved token differs"
+  [[ $(stat -c %a "$tokenfile") == 600 ]] || fail_test "saved token is not 0600: $(stat -c %a "$tokenfile")"
+}
+
+test_aircon_module() {
+  local tmp
+  tmp=$(mktemp -d)
+  trap "rm -rf -- $tmp" EXIT
+
+  export HOME="$tmp/home"
+  export REPO_ROOT="$TEST_ROOT"
+  export DRY_RUN=0
+  unset OMARCHY_SETUP_AIRCON_CAPTURE || true
+  mkdir -p -- "$HOME/.config/omarchy/aircon"
+  printf 'fake-token\n' >"$HOME/.config/omarchy/aircon/token"
+  chmod 600 "$HOME/.config/omarchy/aircon/token"
+
+  source "$REPO_ROOT/setup/lib.sh"
+  source "$REPO_ROOT/setup/modules/aircon.sh"
+
+  # Non-interactive stdin: must warn and skip, never open a browser or hang.
+  module_aircon </dev/null >/dev/null 2>&1
+  [[ $(cat "$HOME/.config/omarchy/aircon/token") == "fake-token" ]] \
+    || fail_test "aircon module changed the token in a skipped run"
+
+  DRY_RUN=1 module_aircon >/dev/null
+  [[ $(cat "$HOME/.config/omarchy/aircon/token") == "fake-token" ]] \
+    || fail_test "aircon dry-run changed the token"
+}
+
 test_zsh_syntax() {
   local f
   if ! command -v zsh >/dev/null 2>&1; then
@@ -244,6 +313,8 @@ run_test "managed zshenv block is idempotent" test_zshenv_block
 run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
 run_test "cleanup launchers removed selectively" test_cleanup_desktop_files
 run_test "hardware module installs firmware and udev rules" test_hardware_module
+run_test "aircon token capture page saves a 0600 token" test_aircon_capture
+run_test "aircon module skips capture when non-interactive" test_aircon_module
 run_test "zsh config syntax" test_zsh_syntax
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

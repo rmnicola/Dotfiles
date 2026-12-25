@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "rnicola.aircon",
+  "name": "Air conditioning",
+  "version": "1.0.0",
+  "author": "rnicola",
+  "description": "LG ThinQ air conditioners in the bar",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Air conditioning",
+    "description": "LG ThinQ air conditioners: pick a unit, power, temperature and louver",
+    "category": "Home",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
