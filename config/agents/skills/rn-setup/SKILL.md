@@ -557,11 +557,23 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
   mínimo de exceções documentadas em `xdg-exceptions.txt`. Nada novo solto no
   home; configs vão em `config/` e são linkados via `links.manifest`.
-- **Shell (2026-12-22):** usuário decidiu **não** usar Zsh — nunca migrou e
-  não gostou. Shell de login continua o **bash** padrão do Omarchy. O
-  módulo `zsh` do `setup.sh` virou opt-in (`--only zsh`, fora da lista
-  padrão e do `verify`); `config/zsh/` fica versionada só como referência.
-  Nada de `ZDOTDIR` em `/etc/zsh/zshenv`, `chsh` ou remover bashrcs.
+- **Shell (2026-12-25, inverte 2026-12-22):** o usuário confirmou que quer
+  a config Zsh do Dotfiles **usada** — a decisão de 2026-12-22 ("não usar
+  Zsh, bash fica") não era o que ele realmente queria. Zsh é o shell de
+  login, ativado sem root pelo shim versionado `config/home/.zshenv` →
+  `~/.zshenv` (`links.manifest`, step `links` do rn-setup): ele exporta
+  `ZDOTDIR=~/.config/zsh` e sources o `.zshenv` de lá (o Zsh não o faria
+  sozinho depois do `ZDOTDIR` setado no `~/.zshenv`); a config completa
+  fica em `config/zsh/` (`.zshrc` → shell/modules/aliases/functions/
+  prompt-Starship/init). Pacotes: `zsh`, `zsh-syntax-highlighting`,
+  `zsh-completions` (extra/AUR conforme o caso; já instalados no desktop).
+  **Não** usar o caminho do antigo módulo Bash `setup/modules/zsh.sh`
+  (aposentado): nada de `ZDOTDIR` em `/etc/zsh/zshenv` e **não remover**
+  `.bashrc`/`.bash_profile` — bash fica de fallback; reverter com
+  `chsh -s /usr/bin/bash`. O único passo com senha continua manual, no
+  terminal do usuário: `chsh -s /usr/bin/zsh` (sem TTY o agente não tem
+  como pedir a senha). Depois, logout/login: terminal novo já abre em
+  zsh. Máquina nova: `rn-setup apply --only links` + esse `chsh`.
 - **TLP:** não usar por enquanto; ficar com o gerenciamento nativo do Omarchy.
 - **Waybar/Walker:** abandonados; usar o shell/menu novos do Omarchy
   (Quickshell).
@@ -599,11 +611,19 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   Pede a senha do sudo, então sem terminal a step devolve `manual_required`.
   Não copiar mais binários para `~/.local/bin`: eles esconderiam os do pacote.
 - **Apps de chat (2026-12-21):** instalados via módulo `apps` do `setup.sh` (download dos `.pkg.tar.zst` dos releases oficiais do GitHub para `~/.local`, sem root): **Yapfast** (Discord em Rust, provisório — o cliente oficial em Rust "Phoenix" estava em acesso antecipado Nitro; quando liberar geral, trocar o download no módulo) e **ZapFast** (`crmne/zapfast`, WhatsApp em Rust). Atalhos: `Super+Shift+D` = Discord, `Super+Shift+Z` = ZapFast (`config/hypr/bindings.lua`). **Notificações desktop de WhatsApp/Discord desligadas nos apps:** ZapFast com `notifications: false` + sons `message_sound`/`mention_sound: none` e `group_sounds: false` no settings (hook `99-rn-pad-chat-theme` força `notifications`/`notification_content`; os sons foram desligados direto no settings — token válido é `none`, `off` derruba o arquivo pro default); Yapfast pela UI do app. Um clone `rnicola.notifications` com filtro no daemon foi testado e removido a pedido do usuário (estoque `omarchy.notifications` restaurado); pra recriar: `omarchy plugin clone omarchy.notifications` + descarte no topo de `handleNotification`.
-- Módulo `zsh` (**opt-in desde 2026-12-22**): pacotes (`zsh`,
-  `zsh-syntax-highlighting`, `zsh-completions`) e config XDG em
-  `config/zsh/` continuam no repo, mas fora do fluxo padrão do
-  `setup.sh`/`verify` — decisão de não usar Zsh (ver Decisões). Shell de
-  login segue bash; nada pendente de root/`chsh`.
+- **Zsh ativo como shell (2026-12-25):** ver a decisão "Shell" acima.
+  No desktop: `~/.zshenv` linkado pela step `links` do rn-setup
+  (compilado do repo `~/Documents/rn-setup`; backup timestampado do
+  arquivo anterior em `~/.local/state/dotfiles/backups/20261225-201754/`,
+  que só tinha a linha do Cargo — preservada, com guarda, no shim novo).
+  Testado na máquina real: `zsh -ic`, `zsh -c` (não-interativo) e
+  `zsh -n` em todos os arquivos de `config/zsh/` — `ZDOTDIR`, `HISTFILE`
+  em XDG state, aliases, prompt Starship e
+  `zsh-syntax-highlighting` 0.8.0 carregam sem depender de
+  `/etc/zsh/zshenv`. Falta só o `chsh -s /usr/bin/zsh` manual do usuário
+  para o login shell sair do bash. O módulo Bash
+  `setup/modules/zsh.sh` continua no repo só como histórico aposentado —
+  não rodar: ele sobrescrevia o desenho atual e removia os bashrcs.
 - Skill `rn-setup` e `AGENTS.md` global agora vivem no repo em `config/agents/`
   e são linkados por `links.manifest` para `~/.agents/` e para os diretórios
   de skills de cada harness.

@@ -28,7 +28,9 @@
 # Compose shortcuts (Omarchy writes this; XCOMPOSEFILE test pending).
 .XCompose
 
-# Bash is the login shell (2026-12-22 decision: no Zsh migration).
+# Zsh is the login shell (2026-12-25: decision reversed — the user wants
+# the Dotfiles Zsh config used). .zshenv is the home entry shim that sets
+# ZDOTDIR; bash dotfiles are kept as fallback, not removed.
 .bashrc
 .bash_profile
 .bash_logout

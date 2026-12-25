@@ -1,5 +1,6 @@
 # <source under config/>    <target relative to $HOME>
 zsh                         .config/zsh
+home/.zshenv                .zshenv
 uwsm/env.d/20-user          .config/uwsm/env.d/20-user
 agents/AGENTS.md            .agents/AGENTS.md
 agents/skills/rn-setup      .agents/skills/rn-setup

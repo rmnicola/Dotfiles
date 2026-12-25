@@ -1,5 +1,6 @@
 # Zsh environment: sourced for every Zsh, including non-interactive shells.
-# ZDOTDIR is exported globally in /etc/zsh/zshenv by setup/modules/zsh.sh.
+# ZDOTDIR is set by ~/.zshenv (Dotfiles: config/home/.zshenv, linked via
+# links.manifest), which sources this file right after setting it.
 
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
