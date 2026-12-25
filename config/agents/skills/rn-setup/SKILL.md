@@ -384,6 +384,19 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   (mais `echo 0 > /sys/bus/usb/devices/1-5/authorized`); agora só existe o
   Realtek como controlador (hci4), painel e CLI alinhados. Reproduzir em
   máquina nova com o arquivo versionado em `config/udev/60-disable-onboard-bluetooth.rules`.
+- **PROBLEMA ABERTO: microfone do FreeClip 2 (desktop, 2026-12-25):** a música
+  (A2DP) funciona, o microfone (HFP) não é confiável. Com o dongle Realtek
+  `0bda:a729` (firmware `0xddd5c761`), o `btmon` mostra todo `Setup Synchronous
+  Connection` recusado com `Invalid LMP Parameters (0x1e)`, em mSBC e CVSD; um
+  socket SCO direto, sem PipeWire, falha igual. Depois de reconectar o fone, a
+  primeira gravação foi até o fim (3 de 3, só uma com som; as outras em silêncio,
+  causa incerta) e as seguintes quase sempre falharam. Suspeita não
+  confirmada: o dongle/firmware; o próprio fone não foi descartado. Próximo
+  teste, que o usuário preferiu não fazer agora: parear o fone no Bluetooth da
+  placa (`13d3:3563`, `authorized=1` temporário, precisa de root).
+  O Superwhisper estava fixado na interface USB; agora segue o microfone padrão
+  do sistema (`superwhisper audio select ""`, que é o padrão de fábrica) e,
+  quando o FreeClip falha, ele mesmo grava pela interface USB.
 - **Ar-condicionado LG ThinQ na barra (desktop, 2026-12-25):** plugin
   `rnicola.aircon` (`config/omarchy/plugins/rnicola.aircon` →
   `~/.config/omarchy/plugins/rnicola.aircon`, ligado em
