@@ -506,12 +506,12 @@ def ssap_turn_off(cfg):
 
 def switch_to_tv(cfg):
     monitor_output, tv_output = resolve_outputs()
-    if not tv_reachable(cfg):
-        fail(f"TV ({cfg['host']}) nao esta ligada (sem resposta em "
-             f"{cfg['host']}:{cfg['port']}); ligue a TV antes de trocar")
     present, _ = output_state(tv_output)
     if not present:
-        fail(f"saida da TV ({tv_output}) nao disponivel no Hyprland; verifique HDMI/entrada")
+        if tv_reachable(cfg):
+            fail(f"saida da TV ({tv_output}) nao disponivel no Hyprland; verifique HDMI/entrada")
+        fail(f"TV ({cfg['host']}) nao esta ligada (sem resposta em "
+             f"{cfg['host']}:{cfg['port']}); ligue a TV antes de trocar")
     active = active_workspace_on(monitor_output)
     if active is None:
         fail("nao consegui descobrir a workspace ativa do monitor")
@@ -562,12 +562,14 @@ def smart_toggle(cfg):
     if not tv_available(cfg):
         wake_on_lan(cfg)
         notify("Ligando TV")
-        # TV takes ~10-12s to boot webOS and expose HDMI/SSAP; wait the
-        # requested 10s, then poll a conservative grace window.
-        time.sleep(10)
-        deadline = time.time() + 15
-        while not tv_available(cfg) and time.time() < deadline:
-            time.sleep(0.5)
+        # HDMI sync appears well before SSAP answers, and display switching
+        # only needs the connector: poll output presence at a tight cadence
+        # instead of a fixed boot sleep plus reachable probes.
+        deadline = time.time() + 25
+        while time.time() < deadline:
+            if output_state(tv_output)[0]:
+                break
+            time.sleep(0.25)
     switch_to_tv(cfg)
 
 
