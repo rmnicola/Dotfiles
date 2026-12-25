@@ -64,7 +64,6 @@ setup/              # helpers e módulos do instalador
 tests/              # testes automatizados do setup
 links.manifest      # mapeamento explícito config/<origem> -> $HOME/<destino>
 xdg-exceptions.txt  # entradas ocultas permitidas diretamente em $HOME
-setup.sh            # entrypoint do setup pós-instalação
 ```
 
 ## Ideia do setup pós-Omarchy
@@ -75,9 +74,12 @@ setup.sh            # entrypoint do setup pós-instalação
   (sem TTY, não interativo) ou rodado manualmente pelo usuário no terminal,
   dependendo de acesso à internet/agente. O mesmo entrypoint deve servir aos
   dois, com `--dry-run`, `--only`, idempotência e sem prompts desnecessários.
-- `./setup.sh` deve ser o instalador do sistema pós-instalação do Omarchy,
-  composto por etapas/módulos testáveis (com `--dry-run`, idempotência, backup
-  de colisões em `~/.local/state/dotfiles/backups/<timestamp>/` e `verify`).
+- **O `setup.sh` foi REMOVIDO em 2026-12-25 a pedido do usuário. Nunca recriar
+  nem estender setup em Bash no Dotfiles.** Todo passo novo é uma step Go no
+  `~/Documents/rn-setup` (`internal/steps/<id>`, registrada em `steps.go`).
+  Menções a `./setup.sh` mais abaixo são histórico. Os módulos em `setup/`
+  estão aposentados; só restam até portar o `hardware` (firmware RTL8761BU,
+  regras udev, keyd), que ainda não tem step.
 - Cada coisa testada e aprovada vira um passo/módulo ou configuração no repo.
 ## Interfaces do setup
 
@@ -114,16 +116,36 @@ setup.sh            # entrypoint do setup pós-instalação
      via métodos nativos do Omarchy (`omarchy install ...`, `omarchy pkg add`,
      `omarchy pkg aur add`) e manter um **manifesto declarativo de apps** na
      etapa `apps` do `rn-setup`. Lista inicial decidida em 2026-12-19:
-     **Firefox** (`omarchy install browser firefox`), **Zsh**
-     (`zsh`, `zsh-syntax-highlighting`, `zsh-completions`), **Starship**
-     (`starship`, já vem na base), **Steam + ferramentas de gaming**
-     (`steam`, `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
-     `lib32-gamemode`, usuário no grupo `gamemode`; via
-     `omarchy install gaming tools` + Steam), **OpenRGB** (`openrgb`),
-     **ATK Control** (`atk-control`, AUR — GUI/CLI para mouse ATK/VXE;
-     instalar via AUR e inclui regra udev `71-atk-control.rules` para
-     `373b:*`), **qBittorrent** (`qbittorrent`, `extra` — cliente de torrent
-     permanente, decidido e instalado/testado em 2026-12-20, v5.3.1-1).
+     **Firefox** (`omarchy install browser firefox`), **Starship**
+     (`starship`, já vem na base), **OpenRGB** (`openrgb`),
+     **qBittorrent** (`qbittorrent`, `extra` — cliente de torrent
+     permanente, decidido e instalado/testado em 2026-12-20, v5.3.1-1),
+     **Kodi (media center Emby)** (`kodi-gles`, `extra` — testado em
+     2026-12-23 contra o Emby "Gatoflix" com o plugin EmbyNextGen e o mpv
+     como player externo via `playercorefactory.xml` (`~/.kodi/userdata/`,
+     versionado no Dotfiles) p/ HDR 10-bit com `gpu-next`; pacote no
+     manifesto da step `apps` do rn-setup; o addon EmbyNextGen é encenado
+     em `~/.kodi/addons/` a partir do repositório em `kodi.emby.tv` + tag
+     12.x de `MediaBrowser/plugin.video.emby` (login do Emby é feito pelo
+     usuário na UI do Kodi, nunca versionado); validado no monitor com
+     tone-mapping — passthrough HDR na TV ainda não testado), **Hydra Launcher**
+     (`hydra-launcher-bin`, AUR — versão Rust/GPUI 5.x "Neo", nativa, sem
+     Electron; instalada/testada em 2026-12-23 via `makepkg` do AUR +
+     `pacman -U` com pkexec autorizado; reproduzir numa máquina nova com
+     `omarchy pkg aur add hydra-launcher-bin`; ícone entra automaticamente
+     na regra do `omarchy-themed-icons`). Downloads do Hydra vão pra
+     `~/Games` (default `downloadsPath` do Hydra; nunca `~/Downloads`, que
+     quebrava o game drive do UMU-Proton) e `/Games` na raiz é do usuário
+     (`sudo install -d -o $USER /Games`) pro default `Z:\Games\` dos
+     instaladores FitGirl via Hydra não negar acesso; fallback versionado:
+     `~/.local/bin/instalar-repack` (força `/DIR=C:\Games\<nome>` no prefixo);
+     o EA FC 27 (`steam:4080220`, prefixo próprio do Hydra) só abre com
+     GE-Proton11-19 (`protonPath` gravado no registro do jogo) — com
+     UMU-Proton 11 ele morre em ~2 s em `CRYPT32.dll` antes da tela inicial.
+     Fora do setup: **Steam/gaming** e drive de jogos (manual, ver
+     Decisões), **Zsh** (não usado; bash fica), **ATK Control**
+     (removido; WebHID no navegador resolve o mouse). Versões: sempre
+     **latest** dos releases/pacotes no setup — nada fixado (2026-12-22).
      Mais apps serão decididos aos poucos (ex.: Discord nativo e
      cliente de WhatsApp depois).
   4. **Configurações de sistema:** configurar terminal/Zsh, Starship, Git
@@ -178,6 +200,24 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 
 ## Decisões já tomadas
 
+- **Motor oficial do setup (2026-12-22):** **Go** (`rmnicola/rn-setup`) é o
+  motor oficial. O `setup.sh` em Bash do Dotfiles foi corrigido como
+  ponte (auditoria 2026-12-22) e será aposentado módulo a módulo conforme
+  as steps do Go forem publicadas (v0.1.0 inicial: tpm/openrgb/keyboard/
+  cleanup; **publicado em 2026-12-22** via tag `v0.1.0` + workflow de
+  release, `install.sh` testado de ponta a ponta). Steps `links` e
+  `apps` implementadas em seguida pelo subagente Opus 5.6 (commit local
+  `6fb70ac` no rn-setup, **sem push ainda**): links do manifesto com
+  backup timestampado (recusa destino duplicado/aninhado/fora do $HOME
+  e destino sob pasta já linkada) e apps SuperWhisper/Firefox/rn-pad/
+  Yapfast/ZapFast em latest com checksum, root só no `pacman` agrupado
+  (o instalador do Superwhisper roda como usuário, nunca com sudo).
+  Ordem no registry: tpm, openrgb, keyboard, cleanup, links, apps. Versões de apps/binários: sempre **latest** (nada fixado).
+  Root: **agrupar em uma única autorização por módulo/execução** sempre
+  que possível (alvo: mínimo de senhas; no Bash, o módulo `hardware`
+  faz tudo em um `run_root`). **TPM/LUKS entra no fluxo padrão do
+  `rn-setup` só no desktop**; a branch `laptop` (hardware/perfil) decide
+  depois, sem herdar decisões de desktop.
 - **Kernel:** manter o kernel padrão que o Omarchy instalar — não fixar uma
   versão específica (ex.: 7.3.8-4). O padrão do Omarchy já é atualizado e é
   bom para jogos (BORE, ADIOS, PREEMPT_DYNAMIC, NTSYNC); não trocar por
@@ -187,17 +227,16 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `~/.local/share/applications/steam.desktop`), com
   `Exec=/usr/bin/gamescope -f -- /usr/bin/steam -gamepadui %U` e todas as
   ações envolvidas no Gamescope; validar abertura pelo ícone com Steam fechado
-  e fazer logout/login para ativar o grupo `gamemode`. Na etapa 2, instalar
-  `steam` + `gamescope`, `mangohud`, `gamemode`, `lib32-mangohud`,
-  `lib32-gamemode` e grupo `gamemode`.
-- **Drive de jogos Steam (desktop):** segundo NVMe `/dev/nvme0n1`
-  (WD Green SN350 1TB) formatado em GPT + ext4 (label `Steam`, UUID
-  `a30340d3-8b8f-4b2c-95e9-152d1d1330f9`), montado em `/mnt/steam` via
-  `/etc/fstab` (`rw,noatime,nofail`) e registrado como biblioteca Steam em
-  `/mnt/steam/SteamLibrary` (validado abrindo/fechando o Steam em modo
-  silencioso). Disco de boot continua sendo `/dev/nvme1n1` (WD_BLACK SN770).
-  Formatação reproduzível no script destrutivo
-  `scripts/format-steam-drive.sh` (apaga o disco inteiro; rodar com root).
+  e fazer logout/login para ativar o grupo `gamemode`. Pacote Steam e
+  ferramentas de gaming ficam **manuais** (fora do setup, 2026-12-22).
+- **Drive de jogos Steam (desktop) — FORA do setup (2026-12-22):** o
+  usuário faz Steam/drive manualmente, conforme precisar; nada disso
+  entra no setup (nem pacote Steam/gaming, nem formatação/montagem do
+  disco). O script destrutivo `scripts/format-steam-drive.sh` foi
+  **removido** a pedido dele (a proteção anti-disco-de-sistema não
+  reconhecia o disco com LUKS `/dev/mapper/root`). O override
+  `config/applications/steam.desktop` continua versionado só como
+  launch config caso o Steam seja instalado manualmente.
 - **LED RGB da placa-mãe (desktop):** ASUS TUF GAMING B550M-PLUS WIFI II,
   controlador USB AURA `0b05:1939`; controle via `openrgb` (extra). Testado
   `openrgb -d 0 -m Off` com sucesso (LED apagou); **`openrgb` entra na lista
@@ -205,15 +244,13 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   (serviço/autostart ou BIOS Aura Off).
 - **Mouse VXE V3 (desktop):** receptor `373b:10c9 Compx NK mouse NANO dongle`;
   `atkctl status` identifica **VXE V3**, sensor PAW3311, fw 1.23, bateria 100%.
-  **ATK Control** (AUR `atk-control` v0.9.22, GUI `atk-control` + CLI
-  `atkctl`) instalado com regra udev `/usr/lib/udev/rules.d/71-atk-control.rules`
-  (uaccess para `373b`/`3554`), e entrou na lista de apps da etapa 3. Porém
-  nesta versão o VXE V3 está **read-only** (`supports_button_remap: false`):
-  não remapeia botões. Para configuração/remap do VXE V3 tentar o **ATK HUB
-  oficial via WebHID** (`https://hub.atkgear.com/`) no Chrome — a regra udev
-  do ATK Control já libera o hidraw do receptor. Alternativa de fallback para
-  remapear botões no Linux: input-remapper/keyd em nível evdev (não configura
-  DPI/polling do mouse).
+  **ATK Control removido (2026-12-22)**, a pedido do usuário: pacote AUR e
+  regra udev `71-atk-control.rules` foram embora e não entram no setup —
+  tudo que ele precisa resolver no mouse é pelo **ATK HUB oficial via
+  WebHID** (`https://hub.atkgear.com/`) no navegador. (Nesta versão o VXE
+  V3 era read-only no ATK Control: `supports_button_remap: false`.)
+  Alternativa de fallback para remapear botões no Linux:
+  input-remapper/keyd em nível evdev (não configura DPI/polling do mouse).
 - **Teclado CIDOO QK61 (desktop):** spec VIA em `~/Downloads/CIDOO QK61.JSON`
   (VID `36b0`, PID `3035` com fio). Firmware expõe raw HID VIA em `hidraw8`
   (usage page 0xFF60/usage 0x61). Sem regra udev o Chrome vê o device via
@@ -222,6 +259,31 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", ATTRS{idProduct}=="3035", TAG+="uaccess"`.
   Deve virar parte da etapa de hardware do `rn-setup`. Dongle 2.4G é
   `36b0:3002` (PID diferente da spec do VIA; VIA provavelmente só com fio).
+- **keyd + teclado (desktop, 2026-12-22):** config antiga portada de
+  `Dotfiles-main/keyd/default.conf` para `config/keyd/default.conf`
+  (verbatim, 724 bytes), instalada pelo módulo `hardware` do `setup.sh`
+  em `/etc/keyd/default.conf` (pacote `keyd` do extra, serviço
+  enabled+restart). Resumo: `CapsLock` toque=Esc/segurado=Ctrl;
+  `Space` segurado = `space_layer` (`H/J/K/L`=setas, `Backspace`=Delete,
+  acentos `ã/ê/õ/â/à/ç`, maiúsculas com Shift); `[ids] *` todos os
+  teclados. Os acentos dependem de dead keys: `config/hypr/input.lua`
+  (linkado para `~/.config/hypr/input.lua`) restaura o antigo
+  `input.conf` — `kb_layout=us`, `kb_variant=intl`,
+  `kb_options=compose:paus`, repeat `50/350`, `numlock_by_default`.
+  Testado em 2026-12-22: `keyd check` sem erros, serviço active/enabled,
+  journal casa o dongle `36b0:3002`, `hyprctl getoption` confere
+  intl/compose:paus sem configerrors; `verify_hardware` ok e teste do
+  módulo hardware passa (2 falhas pré-existentes no `links` por linha
+  `rnicola.notifications` sem diretório). Em máquina nova:
+  `./setup.sh --only hardware` (instala pacote+config+serviço) +
+  `./setup.sh --only links` (linka o `input.lua`). O push-to-talk
+  Right Alt do SuperWhisper (backend do dictation do Omarchy) só volta
+  com o `intl` se `config/omarchy/keyboard-layouts` (`XKBLAYOUT=us`,
+  `XKBVARIANT=intl`, linkado) estiver alinhado ao layout real: aí
+  `keyboard.altgr()` do Omarchy registra o bind `ISO_Level3_Shift`
+  long-press não-consumível (AltGr+tecla segue passando, ex. `ç`).
+  Falta portar para a step `keyboard` do `rn-setup` (hoje só a regra
+  udev VIA do CIDOO).
 - **TPM/LUKS (desktop):** TPM2 presente, LUKS2 em `/dev/nvme0n1p2`.
   **Secure Boot ativado pelo usuário em 2026-12-19** (boot systemd-boot Type 1
   com kernel assinado; PCR7/9/12 medidos, PCR11 zerado). Omarchy x86 ainda usa
@@ -232,6 +294,25 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   keyslot de senha e fallback de boot; planejar/backup LUKS e testar reboot.
   Troca de hooks perde `omarchy-splash` (usa Plymouth) e possivelmente os hooks
   busybox `omarchy-snapshot-overlay`/`omarchy-restore` — validar antes.
+  **Atualização 2026-12-23:** o token selado em 7+9+12 quebrou quando o
+  LACT regenerou o initramfs (PCR9 mudou; `TPM policy does not match` no
+  journal) — config (hooks/cmdline) intacta, selo stale. Decisão do
+  usuário: **PCRs 7+12** (sem o 9; desktop com acesso físico só dele e
+  Secure Boot autenticando o kernel), implementado no rn-setup como
+  `DefaultPCRs = "7+12"` (commit local `0abdaef`). **Re-enroll concluído
+  em 2026-12-23** pelo usuário no terminal (`sudo systemd-cryptenroll
+  --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7+12 …` — via
+  agente/pkexec o prompt de passphrase não tem TTY/agente e trava);
+  `apply --only tpm` em seguida carimbou `/var/lib/rn-setup/tpm-status.json`
+  (`tpm2_pcrs: "7+12"`, teste token-only OK, `verify` satisfied neste
+  boot). Falta só o teste final: reboot sem pedir senha.**
+  **Atualização 2026-12-23 (stamp):** a step `tpm` não exige mais stamp
+  por boot (commit local `5b45181` no rn-setup): `stampOK` aceita o
+  carimbo de qualquer boot com UUID/PCRs certos — o `boot_id` no arquivo
+  é só informativo; rodada root continua re-testando o token ao vivo.
+  **Laptop (decisão registrada):** nada de TPM auto-unlock — a branch
+  `laptop`, quando for criada, fica com senha do LUKS a cada boot (sem
+  step `tpm` no fluxo dela); decisões de laptop são separadas.
 
 - **Idle/descanso nativo (desktop, atualizado 2026-12-22):** a tentativa de
   idle OLED com clone `rnicola.idle` + helper `omarchy-idle-blank` (DPMS preto
@@ -283,15 +364,15 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin` (override do kernel;
   `btusb` recarregado). Depois disso o scan funciona sem resets (achou ~16
   dispositivos; `omarchy bluetooth scan` OK; `Privacy = device` restaurado,
-  `power/control=auto`). O dongle é o default (`8C:88:4B:07:5C:40`); o
-  onboard MediaTek `13d3:3563` (`34:6F:24:E5:4A:BE`) segue como alternativa.
+  `power/control=auto`). O dongle é o default (`MAC omitido`); o
+  onboard MediaTek `13d3:3563` (`MAC omitido`) segue como alternativa.
   Reproduzível via AUR `rtl8761bu-firmware` (instala em
   `/usr/lib/firmware/updates/rtl_bt/`) — **ainda não instalado como pacote**,
   override manual ativo; validar persistência após reboot.
   O bar/Quickshell usa `Bluetooth.defaultAdapter` = primeiro adaptador
   adicionado (`hci0` = MediaTek), enquanto `bluetoothctl`/`omarchy bluetooth`
   usavam o Realtek como default; por isso o painel achava o fone (HUAWEI
-  FreeClip 2, `C0:DA:5E:38:FE:52`) no MediaTek mas o Pair via CLI falhava (device
+  FreeClip 2, `MAC omitido`) no MediaTek mas o Pair via CLI falhava (device
   não existia no Realtek). Solução aplicada: regra udev
   `/etc/udev/rules.d/60-disable-onboard-bluetooth.rules` com
   `ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="13d3", ATTR{idProduct}=="3563", ATTR{authorized}="0"`
@@ -310,26 +391,96 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `windStep`; não existe posição da pá para cima/baixo. Depois de editar o
   plugin, `reloadPlugins` pode manter a versão antiga: usar
   `omarchy restart shell`. A lógica fica
-  no helper Python (stdlib) `config/local/bin/rnicola-aircon` (→
-  `~/.local/bin/rnicola-aircon`): API oficial ThinQ Connect
+  no helper Python (stdlib) `config/local/bin/rn-aircon` (→
+  `~/.local/bin/rn-aircon`): API oficial ThinQ Connect
   `https://api-aic.lgthinq.com` (BR), headers `Bearer`, `x-country`,
   `x-client-id`, `x-message-id`, `x-api-key`, `x-service-phase`; comandos
   `validate|devices|status|profile|state|control` com cache em
   `~/.local/state/omarchy/aircon/`. O segredo fica **fora do git** em
   `~/.config/omarchy/aircon/token` (0600) + `client-id` persistente.
   **Setup:** step manual `aircon` do `rn-setup`
-  (`rn-setup apply --only aircon`), que chama `rnicola-aircon-token` (PAT).
+  (`rn-setup apply --only aircon`), que chama `rn-aircon-token` (PAT).
   **Só API oficial (decisão do usuário, 2026-12-25):** a API do app da LG teria
   as 6 posições da pá, mas foi descartada: o login deu "Blocked ID" e há
   relatos de bloqueio de 24 h por uso automatizado, às vezes também no app do
   celular (ollo69/ha-smartthinq-sensors#960). Não tentar de novo sem o usuário
   pedir. Alternativa citada para ▲/▼: emissor infravermelho por cômodo. Textos
   sempre em português (`i18n/en.json` é o fallback e está em pt de propósito).
+  **Vento e modo (2026-12-25):** `FanSpeed.qml` é um seletor escrito
+  Baixo/Médio/Alto (`control <id> fan …` → `airFlow.windStrength`; no
+  automático nenhum fica marcado; o usuário rejeitou a versão em barrinhas).
+  `ModeButton.qml`, ao lado do nome, alterna frio → quente → ventilação
+  (`control <id> mode cool|heat|fan` → `airConJobMode.currentJobMode`), com
+  debounce para não ligar o modo intermediário. O tema é em tons de cinza:
+  ícones têm de ser claros pela forma, não pela cor.
+  **Regra do usuário: nunca um aparelho em frio (ou desumidificar) e outro em
+  quente ao mesmo tempo.** Trava no helper (`check_modes`, erro
+  `MODE_CONFLICT`), com estado consultado na hora, lock e `intents.json` para o
+  atraso da nuvem; a interface só reflete (`Modes.js`). Ventilação e automático
+  convivem com os dois (manual LG PREMTB100, "ODU cycle priority"). A API recusa
+  trocar o modo com o aparelho desligado (`2304`), então ligar um que ficou no
+  modo oposto é bloqueado. O controle remoto físico não passa pela trava: o
+  painel só avisa. Coberto em `tests/run.sh`. **Testado e recusado
+  pela API oficial neste modelo** (`2207 Invalid command error`): apagar o visor
+  (`display.light`), `airGuideWind`/`mannerWind` e `windStep`. O Comfort Air do
+  controle também não aparece no estado. Só com infravermelho.
   Nomes dos aparelhos vêm do app da LG; não sobrescrever no plugin.
+- **Kodi com controle (desktop, 2026-12-25):** abre direto pelo launcher, sem
+  Steam. Pacote `kodi-addon-peripheral-joystick` (step `apps` do `rn-setup`);
+  sem ele o Kodi não lê controle. O Vader 4 não tem mapa pronto no add-on: o
+  nosso está em `config/kodi/userdata/addon_data/peripheral.joystick/`
+  (driver `linux`, 20 botões/8 eixos) e `config/kodi/userdata/keymaps/rn-pad.xml`
+  anula L3/R3 (são dos chords de TV); os dois via `links.manifest`.
+  **RN-pad:** `passthrough` no config: com a classe `kodi` em foco os atalhos
+  de desktop desligam (menos `tv_switch`/`tv_power`); no mpv ou em outra janela
+  voltam. `M1+R3` no Kodi religa os atalhos até o foco sair. Testado injetando
+  eventos no evdev do controle. Exige binário do rn-pad posterior ao commit
+  `619d0ec`: conferir se já há release com isso antes de usar em máquina nova.
+  **Emby:** servidor `http://archlinux.local:8096` (não usar IP; o hostname
+  fica assim por decisão do usuário). Em máquina nova, digitar esse endereço no
+  login do EmbyNextGen; o `servers_*.json` guarda token e nunca é versionado.
+- **Quill, cliente de Telegram (desktop, 2026-12-25):** segue o tema do
+  Omarchy **nativamente** (`follow_omarchy`, ligado por padrão; lê
+  `omarchy/current/theme/colors.toml` e troca ao vivo). Não criar hook de cores
+  para ele. Escolher outro tema dentro do Quill desliga isso; para religar,
+  escolher o tema do Omarchy (primeiro da lista) na aparência do app. O ícone
+  entra na regra do `omarchy-themed-icons`, que passou a cobrir também 22x22 e
+  1024x1024. O `install.sh` do Quill recopia o ícone original: depois de
+  reinstalar, rodar `omarchy-themed-icons` (ou trocar de tema) — a step
+  `apps` do `rn-setup` já roda o `omarchy-themed-icons` automaticamente
+  após o `install.sh` (só avisa se falhar). Instalação em
+  `~/.local/opt/quill`, registrada como permanente na step `apps` do
+  `rn-setup` (decisão do usuário em 2026-12-25).
+- **Workspaces em kanji (desktop, 2026-12-25):** 一 a 十 em
+  `rnicola.workspaces`, clone de `omarchy.workspaces` (fonte Zen Maru Gothic Bold, só os dez kanji, dentro do plugin). O botão do
+  menu é o `rnicola.menu` (um ensō no lugar do logo); o workspace
+  ativo continua mostrando a forma do layout (quadrado/círculo/triângulo).
+- **Relógio + Google Calendar na barra (desktop, 2026-12-25):** o widget é
+  `rnicola.clock` (`config/omarchy/plugins/rnicola.clock`, em `shell.json` no
+  lugar do `omarchy.clock`). Ele **herda** o widget do plugin de terceiros
+  `tmn73.calendar` (github.com/tmn73/omarchy-calendar) e só desenha o rótulo
+  vertical, em **Adwaita Sans** (pacote `adwaita-fonts`), tudo justificado na
+  mesma largura. Usar sempre `NativeRendering` nele: os outros modos do Qt
+  entortam o negrito dessa fonte variável. O clique direito alterna os 5
+  desenhos escolhidos pelo usuário (`time`, `seconds`, `dots`, `weekday`,
+  `leaf`) e guarda o atual em `face` no `shell.json`; um ponto embaixo com evento próximo (anel) ou em andamento (cheio). O
+  `tmn73.calendar` fica em `~/.config/omarchy/plugins/`, **instalado mas não
+  habilitado** (habilitar põe um segundo relógio); sem ele a barra fica sem
+  relógio. Máquina nova: `rn-setup apply --only links,calendar`. Atualizar:
+  `omarchy plugin update tmn73.calendar`, conferindo depois se não surgiu uma
+  hora duplicada. **Agendas pelo Evolution** (backend `eds`; o Inteli
+  não oferece o endereço secreto iCal): rodar `rn-agenda-contas` num
+  terminal, digitar as contas e fazer login no Evolution (Reconnect) e
+  rodar `rn-agenda-contas --padrao Inteli` (conta padrão escolhida pelo
+  usuário para eventos novos, também no "Novo…" do painel). O painel
+  é só leitura; criar eventos na janela do Evolution. Busca 365 dias à frente.
+  `~/.config/omarchy/calendar-sync.json` e `~/.config/evolution` nunca vão para o git.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há
-  janela no workspace ativo, e suporte genérico a `hoverReveal: true` por
+  janela no workspace ativo (encostar o mouse na borda direita traz a barra de
+  volta, **empurrando as janelas**, nunca por cima delas; em tela cheia não
+  aparece), e suporte genérico a `hoverReveal: true` por
   widget no `shell.json`. Em `config/omarchy/shell.json`, `omarchy.elsewhen`
   (world clock) e `omarchy.weather` têm `hoverReveal: true`: ficam recolhidos
   abaixo do relógio e aparecem juntos ao passar o mouse perto dali, somem ao
@@ -374,7 +525,7 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   inclui `hardware module installs firmware and udev rules` (em
   `OMARCHY_SETUP_SYSTEM_ROOT` temporário; dry-run não instala).
   Pareamento/confiança do fone (ex.: HUAWEI FreeClip 2
-  `C0:DA:5E:38:FE:52`, AAC/A2DP, auto-connect) fica no bond do BlueZ em
+  `MAC omitido`, AAC/A2DP, auto-connect) fica no bond do BlueZ em
   `/var/lib/bluetooth` e é feito uma vez pelo painel/`omarchy bluetooth pair`,
   não vai para o Dotfiles.
 - **Um único repositório** (`rmnicola/Dotfiles`), começando do Omarchy atual
@@ -382,11 +533,11 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - **XDG-first:** manter o home com `~/.config`, `~/.local`, `~/.cache` e o
   mínimo de exceções documentadas em `xdg-exceptions.txt`. Nada novo solto no
   home; configs vão em `config/` e são linkados via `links.manifest`.
-- **Zsh:** sim, é o shell principal. `ZDOTDIR` via `/etc/zsh/zshenv` apontando
-  para `~/.config/zsh`; histórico em `~/.local/state/zsh/history`; cache de
-  completions em `~/.cache/zsh`. Quando o Zsh estiver configurado, remover
-  `.bashrc`, `.bash_profile` e `.bash_logout` do home; o pacote `bash`
-  continua instalado como dependência do Omarchy/scripts (`/usr/bin/bash`).
+- **Shell (2026-12-22):** usuário decidiu **não** usar Zsh — nunca migrou e
+  não gostou. Shell de login continua o **bash** padrão do Omarchy. O
+  módulo `zsh` do `setup.sh` virou opt-in (`--only zsh`, fora da lista
+  padrão e do `verify`); `config/zsh/` fica versionada só como referência.
+  Nada de `ZDOTDIR` em `/etc/zsh/zshenv`, `chsh` ou remover bashrcs.
 - **TLP:** não usar por enquanto; ficar com o gerenciamento nativo do Omarchy.
 - **Waybar/Walker:** abandonados; usar o shell/menu novos do Omarchy
   (Quickshell).
@@ -417,18 +568,13 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `links.manifest`, `xdg-exceptions.txt`.
 - Módulo `links`: symlinks `~/.config/zsh` e `~/.config/uwsm/env.d/20-user`
   já aplicados no sistema (via `./setup.sh --only links`).
-- **RN-pad no ar (2026-12-20):** repo público `rmnicola/rn-pad` (código, `config.example.json` sanitizado — MAC placeholder, sem segredos) + release `v0.1.0` com binário `rn-pad-linux-x86_64` + sha256 (`scripts/release.sh` republica). Serviço systemd do usuário roda `~/.local/bin/rn-pad`. Encodado nos Dotfiles: `config/rn-pad/` (config com MAC placeholder — preencher o MAC real da TV na máquina), `config/local/bin/rn-pad-steam{,-audio}`, `config/systemd/user/rn-pad.service`, `config/hypr/{monitors,looknfeel}.lua` (10-bit SDR, regra da layer do OSK; monitor por porta `DP-1`, sem serial) e `config/foot/foot.ini` (alpha 0.85 p/ blur do terminal). Falta o módulo de setup que baixa o binário do release (etapa `apps` do rn-setup).
+- **RN-pad no ar (2026-12-20):** repo público `rmnicola/rn-pad` (código, `config.example.json` sanitizado — MAC placeholder, sem segredos) + release `v0.1.0` com binário `rn-pad-linux-x86_64` + sha256 (`scripts/release.sh` republica). Serviço systemd do usuário roda `~/.local/bin/rn-pad`. Encodado nos Dotfiles: `config/rn-pad/` (config com MAC placeholder — preencher o MAC real da TV na máquina), `config/local/bin/rn-pad-steam{,-audio}`, `config/systemd/user/rn-pad.service`, `config/hypr/{monitors,looknfeel}.lua` (10-bit SDR, regra da layer do OSK; monitor por porta `DP-1`, sem serial) e `config/foot/foot.ini` (alpha 0.85 p/ blur do terminal). Binário instalado pelo módulo `apps` do `setup.sh` (release latest do `rmnicola/rn-pad`, sha256 verificado, rename sobre o binário em uso + enable/restart do serviço se a unit existir) — adicionado em 2026-12-22.
 - **Apps de chat (2026-12-21):** instalados via módulo `apps` do `setup.sh` (download dos `.pkg.tar.zst` dos releases oficiais do GitHub para `~/.local`, sem root): **Yapfast** (Discord em Rust, provisório — o cliente oficial em Rust "Phoenix" estava em acesso antecipado Nitro; quando liberar geral, trocar o download no módulo) e **ZapFast** (`crmne/zapfast`, WhatsApp em Rust). Atalhos: `Super+Shift+D` = Discord, `Super+Shift+Z` = ZapFast (`config/hypr/bindings.lua`). **Notificações desktop de WhatsApp/Discord desligadas nos apps:** ZapFast com `notifications: false` + sons `message_sound`/`mention_sound: none` e `group_sounds: false` no settings (hook `99-rn-pad-chat-theme` força `notifications`/`notification_content`; os sons foram desligados direto no settings — token válido é `none`, `off` derruba o arquivo pro default); Yapfast pela UI do app. Um clone `rnicola.notifications` com filtro no daemon foi testado e removido a pedido do usuário (estoque `omarchy.notifications` restaurado); pra recriar: `omarchy plugin clone omarchy.notifications` + descarte no topo de `handleNotification`.
-- Módulo `zsh`:
-  - Pacotes já instalados no sistema via pkexec (com autorização): `zsh`,
-    `zsh-syntax-highlighting`, `zsh-completions`.
-  - Config Zsh adaptada em `config/zsh/` (XDG, histórico/cache fora do home,
-    sem hardcode de `/home/rnicola`, plugins via pacotes do sistema).
-  - Ainda **pendente**: escrever o bloco `ZDOTDIR` em `/etc/zsh/zshenv`
-    (precisa de root), remover/backupear `.bashrc`, `.bash_profile`,
-    `.bash_logout` e rodar `chsh -s /usr/bin/zsh rnicola`. A última tentativa
-    de pkexec foi cancelada pelo usuário; shell padrão ainda é bash.
-  - Testes `./tests/run.sh` passam 7/7; `zsh -n` passa em todos os arquivos.
+- Módulo `zsh` (**opt-in desde 2026-12-22**): pacotes (`zsh`,
+  `zsh-syntax-highlighting`, `zsh-completions`) e config XDG em
+  `config/zsh/` continuam no repo, mas fora do fluxo padrão do
+  `setup.sh`/`verify` — decisão de não usar Zsh (ver Decisões). Shell de
+  login segue bash; nada pendente de root/`chsh`.
 - Skill `rn-setup` e `AGENTS.md` global agora vivem no repo em `config/agents/`
   e são linkados por `links.manifest` para `~/.agents/` e para os diretórios
   de skills de cada harness.
@@ -448,10 +594,30 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `hypr/apps.lua` + `hypr/hyprland.lua` linkadas (gamescope inibe idle).
 - **qBittorrent permanente (2026-12-20):** instalado e testado no desktop
   (`qbittorrent 5.3.1-1` + `libtorrent-rasterbar`, via `extra`); confirmado
-  como permanente pelo usuário e registrado na lista de apps acima. A etapa
-  `apps` do `rn-setup` ainda não foi codificada — até lá, vale o registro
-  nesta skill como manifesto provisório (reproduzir com
-  `omarchy pkg add qbittorrent`).
+  como permanente pelo usuário e registrado na lista de apps acima. A
+  step `apps` do `rn-setup` existe (2026-12-22) mas ainda **não** inclui
+  o qBittorrent — até lá, reproduzir com `omarchy pkg add qbittorrent`.
+- **Auditoria do setup (2026-12-22):** `./setup.sh --dry-run` completa e
+  `./tests/run.sh` passa 9/9. Corrigido: linha `rnicola.notifications`
+  removida do `links.manifest` (fonte inexistente matava o módulo
+  `links` no meio); regra `60-cidoo-qk61.rules` versionada em
+  `config/udev/` e instalada pelo módulo `hardware`; módulo `apps`
+  instala o dictation SuperWhisper pelo instalador nativo do Omarchy
+  (`omarchy install dictation superwhisper --background`) se faltar —
+  ele deixa `hold=none`/toggle `Ctrl+Alt+Space` no SW e o push-to-talk
+  Right Alt roda pelo bind do Omarchy (`omarchy-dictation`), sem forçar
+  tecla de hold no SW. Links do rn-pad canonicalizados ao vivo
+  (backups em `~/.local/state/dotfiles/backups/20261222-150028/`), exceto
+  `rn-pad-tv/config.json` (MAC real da TV só na máquina; o do repo é
+  placeholder — falta um passo template+preencher no setup). Pendências
+  conhecidas para máquina nova subir igual: 7 commits locais ainda não
+  pushados + WIP não commitado no working tree; parte root do módulo
+  `zsh` nunca aplicada (ZDOTDIR/chsh pendentes, shell ainda bash);
+  binário do `rn-pad` fora do setup (só config/serviço versionados);
+  pacotes steam/gaming/openrgb/qbittorrent fora do `setup.sh` (só
+  `openrgb` tem step no `rn-setup`); `atk-control` consta como instalado
+  na skill mas não está na máquina; config antiga do Starship ainda não
+  portada (sem `~/.config/starship/starship.toml`).
 
 ## Notas técnicas úteis
 

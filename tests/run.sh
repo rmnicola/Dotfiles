@@ -26,7 +26,7 @@ run_test() {
 
 test_bash_syntax() {
   local f
-  for f in "$TEST_ROOT/setup.sh" "$TEST_ROOT"/setup/lib.sh "$TEST_ROOT"/setup/modules/*.sh \
+  for f in "$TEST_ROOT"/setup/lib.sh "$TEST_ROOT"/setup/modules/*.sh \
     "$TEST_ROOT/setup/verify.sh" "$TEST_ROOT/tests/run.sh"; do
     bash -n "$f" || fail_test "bash -n failed: $f"
   done
@@ -202,7 +202,7 @@ test_hardware_module() {
   export REPO_ROOT="$TEST_ROOT"
   export DRY_RUN=0
   export OMARCHY_SETUP_SYSTEM_ROOT="$root"
-  mkdir -p -- "$HOME" "$root/etc/udev/rules.d" "$root/usr/lib/firmware/updates/rtl_bt"
+  mkdir -p -- "$HOME" "$root/etc/udev/rules.d" "$root/etc/keyd" "$root/usr/lib/firmware/updates/rtl_bt"
 
   source "$REPO_ROOT/setup/lib.sh"
   source "$REPO_ROOT/setup/modules/hardware.sh"
@@ -212,16 +212,20 @@ test_hardware_module() {
   cmp -s "$REPO_ROOT/config/hardware/firmware/rtl8761bu_fw.bin" \
     "$root/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin" \
     || fail_test "hardware firmware not installed"
-  for rule in 60-disable-onboard-bluetooth.rules 60-flydigi-vader4-wakeup.rules; do
+  for rule in 60-disable-onboard-bluetooth.rules 60-flydigi-vader4-wakeup.rules 60-cidoo-qk61.rules; do
     cmp -s "$REPO_ROOT/config/udev/$rule" "$root/etc/udev/rules.d/$rule" \
       || fail_test "hardware udev rule not installed: $rule"
   done
+  cmp -s "$REPO_ROOT/config/keyd/default.conf" "$root/etc/keyd/default.conf" \
+    || fail_test "hardware keyd config not installed"
   verify_hardware >/dev/null || fail_test "verify_hardware failed after install"
 
-  rm -- "$root/etc/udev/rules.d/60-disable-onboard-bluetooth.rules"
+  rm -- "$root/etc/udev/rules.d/60-disable-onboard-bluetooth.rules" "$root/etc/keyd/default.conf"
   DRY_RUN=1 module_hardware >/dev/null
   [[ ! -e "$root/etc/udev/rules.d/60-disable-onboard-bluetooth.rules" ]] \
     || fail_test "dry-run installed hardware rule"
+  [[ ! -e "$root/etc/keyd/default.conf" ]] \
+    || fail_test "dry-run installed keyd config"
 }
 
 test_aircon_capture() {
@@ -234,14 +238,14 @@ test_aircon_capture() {
   export AIRCON_SKIP_VALIDATION=1
   mkdir -p -- "$HOME"
 
-  python3 -m py_compile "$TEST_ROOT/config/local/bin/rnicola-aircon" \
-    "$TEST_ROOT/config/local/bin/rnicola-aircon-token" \
+  python3 -m py_compile "$TEST_ROOT/config/local/bin/rn-aircon" \
+    "$TEST_ROOT/config/local/bin/rn-aircon-token" \
     || fail_test "aircon python syntax failed"
 
-  "$TEST_ROOT/config/local/bin/rnicola-aircon-token" --check-only >/dev/null 2>&1 \
+  "$TEST_ROOT/config/local/bin/rn-aircon-token" --check-only >/dev/null 2>&1 \
     && fail_test "--check-only passed without a token"
 
-  "$TEST_ROOT/config/local/bin/rnicola-aircon-token" --no-browser --skip-validate --timeout 15 \
+  "$TEST_ROOT/config/local/bin/rn-aircon-token" --no-browser --skip-validate --timeout 15 \
     >"$tmp/server.log" 2>&1 &
   pid=$!
 
@@ -268,7 +272,7 @@ test_aircon_capture() {
 }
 
 test_aircon_helper() {
-  python3 -B - "$TEST_ROOT/config/local/bin/rnicola-aircon" <<'PY' || fail_test "aircon helper checks failed"
+  python3 -B - "$TEST_ROOT/config/local/bin/rn-aircon" <<'PY' || fail_test "aircon helper checks failed"
 import importlib.machinery, importlib.util, sys
 loader = importlib.machinery.SourceFileLoader("aircon", sys.argv[1])
 ac = importlib.util.module_from_spec(importlib.util.spec_from_loader("aircon", loader))
@@ -303,6 +307,57 @@ try:
     raise SystemExit("louver up must be refused without windStep")
 except ac.ThinQError:
     pass
+
+# Cooling and heating never run together; fan only goes with both.
+import os, tempfile
+os.environ["AIRCON_STATE_DIR"] = tempfile.mkdtemp()
+modes = ["COOL", "FAN", "AUTO", "AIR_DRY", "HEAT"]
+profile["property"]["airConJobMode"] = {"currentJobMode": {"mode": ["r", "w"], "value": {"w": modes}}}
+units, sent = {}, []
+def fake_state(did):
+    if units[did] == "offline":
+        raise ac.ThinQError("1222", "not connected")
+    if units[did] == "broken":
+        raise ac.ThinQError("NETWORK", "timed out")
+    on, mode = units[did]
+    return {"airConJobMode": {"currentJobMode": mode}, "operation": {"airConOperationMode": "POWER_ON" if on else "POWER_OFF"}}
+ac.get_state = fake_state
+ac.request = lambda method, endpoint, payload=None: sent.append(payload)
+def attempt(a, b, action, value, keep=False):
+    if not keep:
+        (ac.state_dir() / "intents.json").unlink(missing_ok=True)
+    units.update(a=a, b=b)
+    sent.clear()
+    try:
+        ac.control("a", action, value)
+    except ac.ThinQError as exc:
+        assert not sent, "a refused command was sent"
+        return exc.code
+    assert len(sent) == 1
+    return "sent"
+on, off = True, False
+for a_unit, b_unit, action, value, expected in [
+    ((on, "COOL"), (on, "COOL"), "mode", "heat", "MODE_CONFLICT"),
+    ((on, "FAN"), (on, "HEAT"), "mode", "cool", "MODE_CONFLICT"),
+    ((on, "FAN"), (on, "HEAT"), "mode", "air_dry", "MODE_CONFLICT"),
+    ((off, "HEAT"), (on, "COOL"), "power", "on", "MODE_CONFLICT"),
+    ((off, "HEAT"), (on, "AIR_DRY"), "power", "on", "MODE_CONFLICT"),
+    ((on, "COOL"), "broken", "mode", "heat", "NETWORK"),
+    ((on, "COOL"), "offline", "mode", "heat", "sent"),
+    ((on, "COOL"), (off, "COOL"), "mode", "heat", "sent"),
+    ((on, "COOL"), (on, "FAN"), "mode", "heat", "sent"),
+    ((on, "COOL"), (on, "COOL"), "mode", "fan", "sent"),
+    ((on, "HEAT"), (on, "HEAT"), "mode", "fan", "sent"),
+    ((off, "FAN"), (on, "HEAT"), "power", "on", "sent"),
+    ((off, "COOL"), (on, "COOL"), "power", "on", "sent"),
+    ((on, "HEAT"), (on, "COOL"), "power", "off", "sent"),
+]:
+    got = attempt(a_unit, b_unit, action, value)
+    assert got == expected, (a_unit, b_unit, action, value, got)
+# The cloud still says b is off right after b was told to cool.
+(ac.state_dir() / "intents.json").unlink(missing_ok=True)
+ac.save_intent("b", True, "COOL")
+assert attempt((off, "HEAT"), (off, "COOL"), "power", "on", keep=True) == "MODE_CONFLICT"
 PY
 }
 
@@ -325,7 +380,7 @@ run_test "XDG home check" test_xdg_check
 run_test "managed zshenv block is idempotent" test_zshenv_block
 run_test "bash dotfiles moved to backup" test_remove_bash_dotfiles
 run_test "cleanup launchers removed selectively" test_cleanup_desktop_files
-run_test "hardware module installs firmware and udev rules" test_hardware_module
+run_test "hardware module installs firmware, udev rules and keyd config" test_hardware_module
 run_test "aircon token capture page saves a 0600 token" test_aircon_capture
 run_test "aircon helper reads and controls units" test_aircon_helper
 run_test "zsh config syntax" test_zsh_syntax

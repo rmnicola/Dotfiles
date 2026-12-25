@@ -5,3 +5,13 @@
 # Never commit local runtime state or secrets
 *.backup.*
 .env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+credentials*.json
+auth.json
+
+# Python bytecode
+__pycache__/
