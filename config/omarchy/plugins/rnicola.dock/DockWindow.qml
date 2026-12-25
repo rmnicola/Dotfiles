@@ -839,6 +839,7 @@ PanelWindow {
       anchors.fill: parent
       sourceSize: current.sourceSize
       fillMode: Image.PreserveAspectFit
+      cache: false
       asynchronous: true
       smooth: true
       mipmap: true
@@ -849,6 +850,7 @@ PanelWindow {
       anchors.fill: parent
       sourceSize: Qt.size(window.iconSize * 2, window.iconSize * 2)
       fillMode: Image.PreserveAspectFit
+      cache: false
       asynchronous: true
       smooth: true
       mipmap: true

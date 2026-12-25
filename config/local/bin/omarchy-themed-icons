@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Recolor launcher app icons to follow the current Omarchy theme.
 
-Scans every .desktop entry, resolves its icon, and themes the ones that
-are still full-color logos: saturated parts take the theme accent, the
-rest follow a luminance ramp between theme foreground/background.
-Already-monochrome (themed) icons, symbolic icons, and artwork
-(Steam game covers, pengvin) are skipped. Pristine sources are kept as
+Scans every .desktop entry and themes its icon -- no exceptions:
+saturated parts take the theme accent, the rest follow a luminance
+ramp between theme foreground/background. Monochrome logos get a
+polarity-preserving remap instead
+of the luminance ramp (darkest opaque -> theme background, lightest ->
+theme foreground), so tile logos like Hydra keep their contrast in any
+theme. Pristine sources are kept as
 `<name>.<ext>.orig` next to the themed copies, so every theme switch
 regenerates from the original colors. XDG paths only.
 """
@@ -29,8 +31,11 @@ STATE_HOME = xdg("XDG_STATE_HOME", ".local/state")
 DATA_HOME = xdg("XDG_DATA_HOME", ".local/share")
 CONFIG_HOME = xdg("XDG_CONFIG_HOME", ".config")
 USER_ICONS = DATA_HOME / "icons/hicolor"
-SKIP_PREFIXES = ("steam_icon_", "pengvin")
-SIZES = [256, 128, 64, 48, 32, 24, 16]
+SKIP_PREFIXES = ()
+# Tile logos whose saturated parts must not go through the accent ramp:
+# force the polarity-preserving monochrome remap for these prefixes.
+MONO_PREFIXES = ("pengvin", "hydra")
+SIZES = [256, 128, 64, 48, 32, 24, 22, 16]
 
 
 def load_colors():
@@ -56,7 +61,7 @@ def rgb(h):
 
 
 def hx(r, g, b):
-    return "#%02x%02x%02x" % (round(r), round(g), round(b))
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(c))) for c in (r, g, b))
 
 
 def mix(a, b, t):
@@ -81,7 +86,7 @@ def palette(colors):
     fg = colors.get("foreground", "#ffffff" if dark else "#111318")
     deep = colors.get("darker_background", mix(bg, "#000000" if dark else fg, 0.45))
     accent = colors.get("accent", "#5865f2")
-    return fg, deep, accent
+    return fg, deep, accent, bg
 
 
 def map_color(base, lo, hi, fg, deep, accent):
@@ -92,12 +97,21 @@ def map_color(base, lo, hi, fg, deep, accent):
 
 
 def theme_svg(svg, colors):
-    fg, deep, accent = palette(colors)
+    fg, deep, accent, bg = palette(colors)
+    changed = False
+    if "currentColor" in svg:
+        svg = svg.replace("currentColor", fg)
+        changed = True
+    def _rgb_repl(m):
+        nonlocal changed
+        changed = True
+        return "#%02x%02x%02x" % (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    svg = re.sub(r"rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", _rgb_repl, svg)
     found = {}
     for m in re.finditer(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{8}|[0-9a-fA-F]{3})\b", svg):
         found[m.group(0).lower()] = m.group(1)
     if not found:
-        return svg, False
+        return svg, changed
 
     def base6(raw):
         h = raw[1:]
@@ -106,15 +120,16 @@ def theme_svg(svg, colors):
         return "#" + h[:6], h[6:]
 
     bases = sorted({base6(r)[0] for r in found})
-    if max(saturation(b) for b in bases) <= 0.35:
-        return svg, False
     lums = [luminance(b) for b in bases]
     lo, hi = min(lums), max(lums)
+    mono = max(saturation(b) for b in bases) <= 0.35
 
     mapping = {}
     for raw in found:
         base, alpha = base6(raw)
-        mapping[raw] = map_color(base, lo, hi, fg, deep, accent) + alpha
+        t = max(0.0, min(1.0, luminance(base) if hi == lo else (luminance(base) - lo) / (hi - lo)))
+        mapped = mix(bg, fg, t) if mono else map_color(base, lo, hi, fg, deep, accent)
+        mapping[raw] = mapped + alpha
 
     result = svg
     placeholders = {}
@@ -128,16 +143,17 @@ def theme_svg(svg, colors):
 
 
 def theme_png(src_path, out_path, colors):
-    fg, deep, accent = palette(colors)
+    fg, deep, accent, bg = palette(colors)
     im = Image.open(src_path).convert("RGBA")
     small = im.resize((64, 64))
     px = [p for p in (small.get_flattened_data() if hasattr(small, 'get_flattened_data') else small.getdata()) if p[3] > 10]
     if not px:
         return False
-    sats = [colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[1] for r, g, b, a in px]
-    if sum(1 for s in sats if s > 0.35) / len(sats) <= 0.05:
-        return False
-    lums = [0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b, a in px]
+    opaque = [p for p in (im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()) if p[3] > 10]
+    mono = sum(1 for r, g, b, a in opaque if max(r, g, b) - min(r, g, b) <= 24) / len(opaque) >= 0.95
+    mono = mono or out_path.stem.startswith(MONO_PREFIXES)
+    mono_hi = accent if out_path.stem.startswith(MONO_PREFIXES) else fg
+    lums = [(0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 for r, g, b, a in px]
     lo, hi = min(lums), max(lums)
     out = im.resize((256, 256))
     data = []
@@ -147,9 +163,9 @@ def theme_png(src_path, out_path, colors):
             continue
         base = hx(r, g, b)
         lum = luminance(base)
-        t = 0.5 if hi == lo else (lum - lo) / (hi - lo)
+        t = max(0.0, min(1.0, lum if hi == lo else (lum - lo) / (hi - lo)))
         ramp = mix(fg, deep, t)
-        mapped = mix(ramp, accent, saturation(base) * 0.85)
+        mapped = mix(bg, mono_hi, t) if mono else mix(ramp, accent, saturation(base) * 0.85)
         mr, mg, mb = rgb(mapped)
         data.append((mr, mg, mb, a))
     out.putdata(data)
@@ -161,26 +177,64 @@ def theme_png(src_path, out_path, colors):
         d = USER_ICONS / f"{size}x{size}" / "apps"
         d.mkdir(parents=True, exist_ok=True)
         out.resize((size, size)).save(d / out_path.name)
+    p512 = USER_ICONS / "512x512/apps" / out_path.name
+    p512.parent.mkdir(parents=True, exist_ok=True)
+    out.resize((512, 512)).save(p512)
+    # Only where the app ships one: left alone it would keep the original colors.
+    p1024 = USER_ICONS / "1024x1024/apps" / out_path.name
+    if p1024.exists():
+        out.resize((1024, 1024)).save(p1024)
     return True
 
+
+def icon_theme_bases():
+    bases = [USER_ICONS]
+    theme = None
+    for ini in (CONFIG_HOME / "gtk-4.0/settings.ini", CONFIG_HOME / "gtk-3.0/settings.ini"):
+        if ini.exists():
+            m = re.search(r"gtk-icon-theme-name=([^\s]+)", ini.read_text(errors="ignore"))
+            if m:
+                theme = m.group(1)
+                break
+    if theme:
+        bases += [DATA_HOME / "icons" / theme, Path("/usr/share/icons") / theme]
+    bases += [Path("/usr/share/icons/hicolor"), Path("/usr/share/pixmaps"),
+              DATA_HOME / "icons", Path("/usr/share/icons")]
+    seen, out = set(), []
+    for b in bases:
+        if str(b) not in seen:
+            seen.add(str(b))
+            out.append(b)
+    return out
 
 def resolve_icon(name):
     if "/" in name:
         p = Path(name)
         return p if p.exists() else None
-    for base in (USER_ICONS, Path("/usr/share/icons/hicolor"), Path("/usr/share/pixmaps")):
-        for pat in (f"scalable/apps/{name}.svg", f"256x256/apps/{name}.png",
-                    f"128x128/apps/{name}.png", f"64x64/apps/{name}.png",
-                    f"48x48/apps/{name}.png", f"{name}.png", f"{name}.svg"):
+    bare = name[:-4] if name.endswith((".png", ".svg", ".xpm")) else name
+    for base in icon_theme_bases():
+        for pat in (f"scalable/apps/{bare}.svg", f"512x512/apps/{bare}.png", f"256x256/apps/{bare}.png",
+                    f"128x128/apps/{bare}.png", f"64x64/apps/{bare}.png",
+                    f"48x48/apps/{bare}.png", f"{bare}.png", f"{bare}.svg", f"{bare}.xpm"):
             p = base / pat
             if p.exists():
                 return p
+    for base in icon_theme_bases():
+        for pat in (f"**/apps/{bare}.svg", f"**/apps/{bare}.png", f"**/apps/{bare}.xpm",
+                    f"**/{bare}.svg", f"**/{bare}.png",
+                    f"**/apps/{bare}-symbolic.svg", f"**/apps/{bare}-symbolic.png",
+                    f"**/{bare}-symbolic.svg", f"**/{bare}-symbolic.png"):
+            hits = sorted(base.glob(pat))
+            if hits:
+                return hits[-1]
     return None
 
 
 def desktop_icons():
     seen = {}
-    for d in (DATA_HOME / "applications", Path("/usr/share/applications")):
+    for d in (DATA_HOME / "applications", Path("/usr/share/applications"),
+              DATA_HOME / "flatpak/exports/share/applications",
+              Path("/var/lib/flatpak/exports/share/applications")):
         if not d.exists():
             continue
         for f in sorted(d.glob("*.desktop")):
@@ -204,17 +258,19 @@ def main():
     for icon_name in sorted(desktop_icons()):
         if any(icon_name.startswith(p) for p in SKIP_PREFIXES):
             continue
-        if "symbolic" in icon_name:
-            continue
         src = resolve_icon(icon_name)
-        if src is None or "symbolic" in str(src):
+        if src is None:
             continue
 
         if src.suffix == ".svg":
             out = USER_ICONS / "scalable/apps" / f"{icon_name}.svg"
             orig = USER_ICONS / "scalable/apps" / f"{icon_name}.svg.orig"
             source = orig if orig.exists() else src
-            new_svg, changed = theme_svg(source.read_text(errors="ignore"), colors)
+            try:
+                new_svg, changed = theme_svg(source.read_text(errors="ignore"), colors)
+            except Exception as e:
+                print(f"omarchy-themed-icons: {icon_name} falhou: {e}", file=sys.stderr)
+                continue
             if not changed:
                 continue
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -222,13 +278,22 @@ def main():
                 orig.write_bytes(source.read_bytes())
             out.write_text(new_svg)
             themed.append(icon_name)
-        elif src.suffix == ".png" and Image is not None:
+        elif src.suffix in (".png", ".xpm") and Image is not None:
             out = USER_ICONS / "256x256/apps" / f"{icon_name}.png"
             orig = USER_ICONS / "256x256/apps" / f"{icon_name}.png.orig"
             source = orig if orig.exists() else src
-            if theme_png(source, out, colors):
-                if not orig.exists():
-                    orig.write_bytes(source.read_bytes())
+            pristine = source.read_bytes() if not orig.exists() else None
+            dest512 = USER_ICONS / "512x512/apps" / f"{icon_name}.png"
+            if dest512.exists() and not dest512.with_name(dest512.name + ".orig").exists():
+                dest512.with_name(dest512.name + ".orig").write_bytes(dest512.read_bytes())
+            try:
+                ok = theme_png(source, out, colors)
+            except Exception as e:
+                print(f"omarchy-themed-icons: {icon_name} falhou: {e}", file=sys.stderr)
+                continue
+            if ok:
+                if pristine is not None:
+                    orig.write_bytes(pristine)
                 themed.append(icon_name)
 
     cache = USER_ICONS

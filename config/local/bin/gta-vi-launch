@@ -1,0 +1,23 @@
+#!/bin/bash
+# GTA VI via PengVIn, sob Gamescope (aninhado no Hyprland), sempre com mods.
+# Detecta o monitor da workspace ativa e escolhe o perfil:
+# - DP-1 (AOC 1440p): gamescope 2560x1440 + config persistida do PengVIn
+#   (preset PS5 Pro, FSR nativo, FG FSR 2x sem guard, HDR off)
+# - HDMI-A-1 (TV LG 4K): gamescope 3840x2160 com HDR (flags do rn-pad-steam),
+#   PengVIn em saída 4K, FSR quality (render interno ~1440p), HDR ligado
+PENGVIN="$HOME/.local/share/PengVIn/current/pengvin"
+MODS_ARGS=(--set title.mods="$HOME"/.local/share/PengVIn/mods)
+
+MON=$(hyprctl activeworkspace -j 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('monitor',''))" 2>/dev/null)
+
+if [ "$MON" = "HDMI-A-1" ]; then
+  exec /usr/bin/gamescope -f -W 3840 -H 2160 -r 120 \
+    --hdr-enabled --hdr-itm-enabled \
+    --hdr-sdr-content-nits 400 --hdr-itm-sdr-nits 400 --hdr-itm-target-nits 400 \
+    -- "$PENGVIN" run "${MODS_ARGS[@]}" \
+      --set display.output=3840x2160 \
+      --set display.upscaler_quality=quality \
+      --set display.hdr=true
+else
+  exec /usr/bin/gamescope -f -W 2560 -H 1440 -- "$PENGVIN" run "${MODS_ARGS[@]}"
+fi
