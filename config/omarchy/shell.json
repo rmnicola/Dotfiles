@@ -7,7 +7,7 @@
         {
           "id": "rnicola.clock",
           "calendarView": "week",
-          "face": "leaf",
+          "face": "weekday",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "language": "pt",
