@@ -1,0 +1,2 @@
+# CIDOO QK61 wired — VIA/QMK raw HID (usage page 0xFF60)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="36b0", ATTRS{idProduct}=="3035", TAG+="uaccess"

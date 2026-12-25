@@ -27,6 +27,16 @@
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
 -- o.bind("SUPER + PERIOD", nil, { panel = "omarchy.emojis" })
 
+-- Captura sem Print Screen (teclado 61%): PRINT -> SUPER+P, resto em SUPER+ALT+letra
+hl.unbind("PRINT")
+o.bind("SUPER + P", "Screenshot", "omarchy-capture-screenshot")
+hl.unbind("ALT + PRINT")
+o.bind("SUPER + ALT + R", "Screenrecording", "omarchy-capture-screenrecording --stop-recording || omarchy-menu toggle trigger.capture.screenrecord")
+hl.unbind("SUPER + CTRL + PRINT")
+o.bind("SUPER + ALT + T", "Extract text (OCR) from screenshot", "omarchy-capture-text")
+hl.unbind("SUPER + PRINT")
+o.bind("SUPER + ALT + C", "Color picker", "pkill hyprpicker || hyprpicker -a")
+
 -- Chat (Rust nativos, ver modulo apps do setup)
 o.bind("SUPER + SHIFT + D", "Discord (Yapfast)", { launch = "yapfast", focus = "^io\\.github\\.yapfast\\.Yapfast$" })
 o.bind("SUPER + SHIFT + Z", "WhatsApp (ZapFast)", { launch = "zapfast", focus = "^zapfast$" })
