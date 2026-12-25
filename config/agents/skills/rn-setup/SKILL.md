@@ -302,8 +302,14 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `rnicola.aircon` (`config/omarchy/plugins/rnicola.aircon` →
   `~/.config/omarchy/plugins/rnicola.aircon`, ligado em
   `config/omarchy/shell.json` na seção `right` antes de `omarchy.monitor`)
-  com popup para escolher entre os 4 aparelhos, ligar/desligar, temperatura
-  +/- e posição da pá (▲▼/`windStep` + oscilar `rotateUpDown`). A lógica fica
+  com popup de **um cartão por aparelho** (`AirconPanel.qml`/`AirconCard.qml`):
+  temperatura do ambiente e liga/desliga sempre visíveis; ligado, mostra
+  temperatura alvo −/+ e Mover/Parar pá. Ícone vetorial de split
+  (`AirconIcon.qml`), com sopro só quando algum está ligado. **Limite da API:**
+  os 4 (`RAC_056905_WW`) só expõem `rotateUpDown` (oscilar ou parar), sem
+  `windStep`; não existe posição da pá para cima/baixo. Depois de editar o
+  plugin, `reloadPlugins` pode manter a versão antiga: usar
+  `omarchy restart shell`. A lógica fica
   no helper Python (stdlib) `config/local/bin/rnicola-aircon` (→
   `~/.local/bin/rnicola-aircon`): API oficial ThinQ Connect
   `https://api-aic.lgthinq.com` (BR), headers `Bearer`, `x-country`,
@@ -311,14 +317,15 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `validate|devices|status|profile|state|control` com cache em
   `~/.local/state/omarchy/aircon/`. O segredo fica **fora do git** em
   `~/.config/omarchy/aircon/token` (0600) + `client-id` persistente.
-  Captura no setup: módulo `aircon` (`setup/modules/aircon.sh`, no fluxo
-  padrão após `apps`) chama `config/local/bin/rnicola-aircon-token`, que abre
-  ao mesmo tempo a aba do PAT (https://connect-pat.lgthinq.com/tokens) e uma
-  página local `127.0.0.1` (porta aleatória, nonce) para colar o token,
-  valida em `/devices` e só então salva; em run não-interativo apenas avisa.
-  Testado: captura salva token 0600 (teste com `--skip-validate`), módulo
-  não-interativo não abre browser, `agent look plugin` OK; falta o usuário
-  colar o PAT real e validar ligar/desligar/temperatura/pá nos 4 aparelhos.
+  **Setup:** step manual `aircon` do `rn-setup`
+  (`rn-setup apply --only aircon`), que chama `rnicola-aircon-token` (PAT).
+  **Só API oficial (decisão do usuário, 2026-12-25):** a API do app da LG teria
+  as 6 posições da pá, mas foi descartada: o login deu "Blocked ID" e há
+  relatos de bloqueio de 24 h por uso automatizado, às vezes também no app do
+  celular (ollo69/ha-smartthinq-sensors#960). Não tentar de novo sem o usuário
+  pedir. Alternativa citada para ▲/▼: emissor infravermelho por cômodo. Textos
+  sempre em português (`i18n/en.json` é o fallback e está em pt de propósito).
+  Nomes dos aparelhos vêm do app da LG; não sobrescrever no plugin.
 - **Barra vertical (desktop, 2026-12-20):** o clone `rnicola.bar` agora vive
   no Dotfiles (`config/omarchy/plugins/rnicola.bar` → `~/.config/omarchy/plugins/rnicola.bar`)
   e carrega os overrides: auto-hide da barra no monitor TV (LG) quando há

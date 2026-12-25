@@ -67,6 +67,9 @@
           "id": "omarchy.bluetooth"
         },
         {
+          "id": "rnicola.aircon"
+        },
+        {
           "id": "omarchy.camera"
         },
         {
@@ -83,9 +86,6 @@
         },
         {
           "id": "omarchy.network"
-        },
-        {
-          "id": "rnicola.aircon"
         },
         {
           "id": "omarchy.monitor"
