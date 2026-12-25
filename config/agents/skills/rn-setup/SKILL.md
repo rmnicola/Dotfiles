@@ -78,8 +78,13 @@ xdg-exceptions.txt  # entradas ocultas permitidas diretamente em $HOME
   nem estender setup em Bash no Dotfiles.** Todo passo novo é uma step Go no
   `~/Documents/rn-setup` (`internal/steps/<id>`, registrada em `steps.go`).
   Menções a `./setup.sh` mais abaixo são histórico. Os módulos em `setup/`
-  estão aposentados; só restam até portar o `hardware` (firmware RTL8761BU,
-  regras udev, keyd), que ainda não tem step.
+  estão aposentados: o `hardware` virou step Go em 2026-12-25 (firmware
+  RTL8761BU, regras udev, keyd; lê os arquivos do Dotfiles). Passo a passo de
+  máquina nova: seção "New machine" do README do Dotfiles.
+- Comandos próprios em `~/.local/bin` começam com `rn-` (ex.: `rn-aircon`,
+  `rn-agenda-contas`); plugins do shell seguem `rnicola.<nome>`.
+- O rn-pad depende do pacote `steam-devices` (acesso a `/dev/uinput`), que a
+  step `apps` instala. Ditado no controle: `LB + A` (`chords.hold`).
 - Cada coisa testada e aprovada vira um passo/módulo ou configuração no repo.
 ## Interfaces do setup
 

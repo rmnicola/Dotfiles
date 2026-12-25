@@ -18,8 +18,8 @@ Repo-specific instructions for coding agents. Global system rules in
 ## Conventions
 
 - Configs live under `config/` and are linked by `links.manifest`.
-- `setup/` holds the retired Bash modules, kept only until the ones without an
-  `rn-setup` step (`hardware`) are ported. Do not extend them.
+- `setup/` holds the retired Bash modules, all ported to `rn-setup` steps. Do not
+  extend them.
 - Never hardcode `/home/<user>`; use `$HOME` or XDG variables.
 - Follow XDG: config in `~/.config`, data in `~/.local/share`, state in
   `~/.local/state`, cache in `~/.cache`. Do not add new dot entries to `$HOME`;

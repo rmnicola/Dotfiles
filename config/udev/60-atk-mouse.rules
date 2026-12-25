@@ -1,0 +1,2 @@
+# ATK/VXE mouse receiver (VXE V3) — official ATK HUB WebHID access
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373b", ATTRS{idProduct}=="10c9", TAG+="uaccess", MODE="0660"
