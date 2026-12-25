@@ -202,8 +202,14 @@ def change_workspace_id(old, new):
 
 
 def migrate_workspaces(frm, to, active_from):
-    """Move every workspace of `frm` to `to`, preserving its slot in the
-    Omarchy block of ten (1->11, 2->12, ... and back)."""
+    """Move every workspace of `frm` to `to`, into the Omarchy block of ten
+    (1->11, 2->12, ... and back).
+
+    The destination block is never renumbered: an incoming workspace takes
+    its own slot when free there, else the first free slot (Omarchy's
+    adopt() semantics). Renumbering happens before the move, so no foreign
+    id ever lands on `to` for the monitor-workspaces reconcile to trip on,
+    and no temp ids are left for merge() to renumber afterwards."""
     def slot_of(i):
         return (i - 1) % 10 + 1
 
@@ -212,47 +218,40 @@ def migrate_workspaces(frm, to, active_from):
 
     source_base = base_of(active_from)
     target_base = 10 if source_base == 0 else 0
-    target_active = target_base + slot_of(active_from)
 
-    parked = []
-    dest = sorted(
-        (w.get("id"), w.get("windows", 0)) for w in workspaces()
-        if w.get("monitor") == to and isinstance(w.get("id"), int) and w["id"] > 0)
-    for wid, wins in dest:
-        if base_of(wid) == target_base:
-            temp = 1000 + slot_of(wid)
-            if wins > 0:
-                parked.append((slot_of(wid), temp))
-            if wid != temp:
-                change_workspace_id(wid, temp)
-
+    dest = [w for w in workspaces()
+            if w.get("monitor") == to and isinstance(w.get("id"), int) and w["id"] > 0
+            and base_of(w["id"]) == target_base]
     source = sorted({w["id"] for w in workspaces()
                      if w.get("monitor") == frm and isinstance(w.get("id"), int) and w["id"] > 0})
     if active_from not in source:
         source.append(active_from)
+    wanted = {slot_of(wid) for wid in source}
 
+    # Empty dest workspaces on a wanted slot would block the renumber;
+    # clear them to temp ids and leave them (empty, so merge() ignores them).
+    for w in dest:
+        if w.get("windows", 0) == 0 and slot_of(w["id"]) in wanted:
+            change_workspace_id(w["id"], 1000 + slot_of(w["id"]))
+
+    taken = {slot_of(w["id"]) for w in dest if w.get("windows", 0) > 0}
+    target_active = None
     for old in source:
-        target = target_base + slot_of(old)
-        move_workspace_to_monitor(old, to)
-        if old != target:
-            change_workspace_id(old, target)
-
-    # Restore dest workspaces that held windows: back to their slot if free,
-    # else to the first free slot in the block (never dropped).
-    used = {slot_of(w["id"]) for w in workspaces()
-            if w.get("monitor") == to and isinstance(w.get("id"), int)
-            and base_of(w["id"]) == target_base and w["id"] < 1000}
-    for slot, temp in parked:
-        if slot not in used:
+        slot = slot_of(old)
+        if slot not in taken:
             dest_id = target_base + slot
         else:
-            free = next((x for x in range(1, 11) if x not in used), None)
-            if free is None:
-                continue  # block full: stays at its temp id, not lost
-            dest_id = target_base + free
-        change_workspace_id(temp, dest_id)
-        used.add(slot_of(dest_id))
+            free = next((x for x in range(1, 11) if x not in taken), None)
+            dest_id = target_base + free if free is not None else old
+        taken.add(slot_of(dest_id))
+        if old != dest_id:
+            change_workspace_id(old, dest_id)
+        move_workspace_to_monitor(dest_id, to)
+        if old == active_from:
+            target_active = dest_id
 
+    if target_active is None:
+        target_active = target_base + slot_of(active_from)
     hyprctl("dispatch", f'hl.dsp.focus({{ monitor = "{to}" }})')
     hyprctl("dispatch", f'hl.dsp.focus({{ workspace = "{target_active}" }})')
     return target_active
