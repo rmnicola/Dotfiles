@@ -261,31 +261,38 @@ def migrate_workspaces(frm, to, active_from):
 # network: reachability probe + Wake-on-LAN
 # --------------------------------------------------------------------------
 
+_ssap_addr = None
+
+
 def tv_reachable(cfg):
-    """Cap the whole probe at ~1.1s (mDNS for a powered-off TV may block)."""
+    """SSAP answering = network stack up. The resolved address is cached
+    for the process lifetime so repeat probes are a fast bare connect
+    (re-resolving mDNS every probe caused occasional false negatives)."""
+    global _ssap_addr
     result = {}
 
     def probe():
+        global _ssap_addr
         ok = False
         try:
-            infos = socket.getaddrinfo(cfg["host"], cfg["port"], type=socket.SOCK_STREAM)
-            infos.sort(key=lambda i: 0 if i[0] == socket.AF_INET else 1)  # IPv4 first
-            for family, _type, _proto, _canon, sockaddr in infos:
-                try:
-                    with socket.socket(family, socket.SOCK_STREAM) as sock:
-                        sock.settimeout(0.5)
-                        sock.connect(sockaddr)
-                        ok = True
-                        break
-                except OSError:
-                    continue
+            if _ssap_addr is None:
+                infos = socket.getaddrinfo(cfg["host"], cfg["port"], type=socket.SOCK_STREAM)
+                infos.sort(key=lambda i: 0 if i[0] == socket.AF_INET else 1)  # IPv4 first
+                if infos:
+                    _ssap_addr = (infos[0][0], infos[0][4])
+            if _ssap_addr is not None:
+                family, sockaddr = _ssap_addr
+                with socket.socket(family, socket.SOCK_STREAM) as sock:
+                    sock.settimeout(0.4)
+                    sock.connect(sockaddr)
+                    ok = True
         except Exception:
             ok = False
         result["ok"] = ok
 
     t = threading.Thread(target=probe, daemon=True)
     t.start()
-    t.join(1.1)
+    t.join(2.5 if _ssap_addr is None else 0.8)
     return result.get("ok", False)
 
 
@@ -557,13 +564,19 @@ def tv_available(cfg):
     return output_state(tv_output)[0]
 
 
-def wait_reachable(cfg, timeout):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if tv_reachable(cfg):
-            return True
-        time.sleep(0.3)
-    return False
+def try_wake(cfg):
+    """Fire Wake-on-LAN; a send failure becomes a notification, not a wait."""
+    try:
+        wake_on_lan(cfg)
+    except SystemExit:
+        notify("Falha ao ligar TV (verifique o MAC no config)")
+        raise
+    except Exception as e:
+        notify(f"Falha no Wake-on-LAN: {e}")
+        print(f"rn-pad-tv: falha no Wake-on-LAN: {e}", file=sys.stderr)
+        return False
+    notify("Ligando TV")
+    return True
 
 
 def smart_toggle(cfg):
@@ -577,22 +590,17 @@ def smart_toggle(cfg):
         switch_to_tv(cfg)
         return
     if output_state(tv_output)[0]:
-        # Standby: EDID present but SSAP silent = panel off (that pairing is
-        # the off detector). Route the image first, then power on, so the
-        # picture lands the moment the panel syncs instead of paying the
-        # boot and the migrate serially. Roll back if it never wakes.
+        # Image first, power second. SSAP silence does not prove the panel
+        # is off (Wi-Fi itself may be down), so route now, fire WOL, and
+        # stop there: if no picture lands, toggling again returns to the
+        # monitor. No waiting on the network, no rollback.
         switch_to_tv(cfg, require_reachable=False)
-        wake_on_lan(cfg)
-        notify("Ligando TV")
-        if wait_reachable(cfg, 30):
-            return
-        switch_to_monitor(cfg)
-        fail(f"TV ({cfg['host']}) nao ligou apos Wake-on-LAN; voltei pro "
-             f"monitor — verifique o standby de rede nas configs da TV")
-    # Cold (no EDID at all): WOL first, then wait for the connector to
-    # appear (panel syncing) before switching.
-    wake_on_lan(cfg)
-    notify("Ligando TV")
+        try_wake(cfg)
+        return
+    # Cold (no EDID at all): nothing to route to yet — WOL first, wait for
+    # the connector to appear, then switch (monitor stays untouched until
+    # the TV output really exists).
+    try_wake(cfg)
     deadline = time.time() + 30
     while time.time() < deadline:
         if output_state(tv_output)[0]:
