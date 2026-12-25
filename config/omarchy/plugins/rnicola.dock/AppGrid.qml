@@ -480,8 +480,11 @@ Item {
                 source: root.appLibrary ? root.appLibrary.iconSource(cell.modelData.icon) : ""
                 fillMode: Image.PreserveAspectFit
                 opacity: cell.hiddenApp ? 0.45 : 1
-                // Loaded with the cell, from Qt's image cache after the first
-                // open, so icons do not pop in after the grid has appeared.
+                // Loaded synchronously with the cell so icons do not pop in
+                // after the grid has appeared. cache:false so themed PNG
+                // icons reload from disk after a theme switch instead of
+                // serving Qt's stale pixmap cache.
+                cache: false
                 asynchronous: false
                 smooth: true
                 mipmap: true
@@ -593,6 +596,7 @@ Item {
       sourceSize: Qt.size(root.iconSize * 2, root.iconSize * 2)
       source: root.dragEntry && root.appLibrary ? root.appLibrary.iconSource(root.dragEntry.icon) : ""
       fillMode: Image.PreserveAspectFit
+      cache: false
       smooth: true
       mipmap: true
     }

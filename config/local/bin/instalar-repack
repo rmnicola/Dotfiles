@@ -1,0 +1,34 @@
+#!/bin/bash
+# Instala repack (FitGirl/DODI) via UMU-Proton do Hydra, já com o destino
+# forçado pra dentro do prefixo (C:\Games\<nome>). O instalador sugere
+# Z:\Games\<nome> (Z: = / do Linux) e dá "access denied" ao clicar Install;
+# /Games na raiz (dono do usuário) também cobre esse caminho.
+# Uso: instalar-repack <pasta-do-repack> [steamid]
+#   pasta: download do Hydra em ~/Games (default downloadsPath do Hydra)
+#   steamid: opcional; sem ele usa o prefixo mais recente em
+#     ~/.config/hydralauncher-native/wine-prefixes/
+# Dry-run: DRY_RUN=1 instalar-repack <pasta-do-repack> [steamid]
+set -euo pipefail
+
+DIR="${1:?uso: instalar-repack <pasta-do-repack> [steamid]}"
+[ -f "$DIR/setup.exe" ] || { echo "setup.exe não encontrado em: $DIR" >&2; exit 1; }
+
+PREFIXES="$HOME/.config/hydralauncher-native/wine-prefixes"
+ID="${2:-}"
+if [ -z "$ID" ]; then
+  ID=$(ls -t "$PREFIXES" | head -1)
+fi
+
+NAME=$(basename "$DIR" | sed -e 's/\[[^]]*\]//' -e 's/[() ]//g')
+[ -n "$NAME" ] || NAME=Game
+
+CMD=(env GAMEID="umu-$ID" PROTON_LOG=1 PROTON_SET_GAME_DRIVE=1
+  WINEPREFIX="$PREFIXES/$ID" /usr/bin/python3 /opt/hydra-neo/umu-run
+  "$DIR/setup.exe" "/DIR=C:\\Games\\$NAME")
+
+if [ "${DRY_RUN:-}" = 1 ]; then
+  printf '%q ' "${CMD[@]}"
+  echo
+  exit 0
+fi
+exec "${CMD[@]}"
