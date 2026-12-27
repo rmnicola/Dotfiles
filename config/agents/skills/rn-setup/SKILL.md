@@ -325,6 +325,20 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `laptop`, quando for criada, fica com senha do LUKS a cada boot (sem
   step `tpm` no fluxo dela); decisões de laptop são separadas.
 
+- **Descanso de tela com o wallpaper (desktop, 2026-12-25, vale esta):** o
+  `rnicola.idle` abre `rn-pad-rest` (`config/local/bin/`), que mostra
+  os wallpapers **do tema atual** (começa no que está em uso, troca a cada 2 min),
+  escuros e em movimento lento (`config/rn-pad/rest-shell`). Inclui os pessoais de
+  `~/.config/omarchy/backgrounds/<tema>/`. Só o tema atual e sem tingir as cores:
+  tem de combinar com o esquema de cores (pedido do usuário). Relógio animado indo
+  para o centro: ideia só para a versão do laptop, não fazer no desktop.
+  Nada é gerado por wallpaper: novos funcionam sozinhos. Opacidade 0.35 (visual
+  aprovado pelo usuário), reduzida nos claros para a média na tela ficar em até
+  6% (`MAX_MEAN`); vídeo usa o primeiro quadro. Cache em `~/.cache/rn-pad-rest`.
+  Usa `magick` e `ffmpeg`. Máquina nova: `rn-setup apply --only links`.
+  Limite: o script só lê o controle (sem permissão no evdev de teclado/mouse);
+  teclado e mouse acordam pelo serviço de idle, então, aberto pelo atalho do
+  controle, podem não acordar.
 - **Idle/descanso nativo (desktop, atualizado 2026-12-22):** a tentativa de
   idle OLED com clone `rnicola.idle` + helper `omarchy-idle-blank` (DPMS preto
   sem lock) foi **removida a pedido do usuário**: ficou horrorosa e apagava a
@@ -365,6 +379,40 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   só a tela do screensaver nativo via gamepad.
   Durante o mesmo suspend/resume funcionou: Realtek recarregou
   `0xddd5c761`, FreeClip 2 reconectou sozinho e continuou sink padrão.
+- **Rumble do Vader 4 em DInput via ponte no RN-pad (desktop, 2026-12-26):**
+  o controle fica em DInput por decisão do RN-pad (C/Z/M1–M4 e os chords —
+  `M1+R3`, TV, pickers, OSK — só existem como evdev nesse modo; em XInput
+  viraria Xbox 360 e quebraria tudo), mas em DInput o kernel expõe `ff: 0`
+  (o `hid-generic` não conhece o protocolo de vibração da Flydigi; o hardware
+  responde ao report `0x0F` na hidraw IF2). Correção dentro do próprio RN-pad
+  (`crates/rn-pad-daemon/src/rumble.rs`; flag `controller.rumble_bridge`
+  **só no perfil dinput**, ligada no `config/rn-pad/config.json`
+  versionado): cria gamepad virtual uinput idêntico ao físico (nome,
+  VID:PID `04b4:2412`, botões/eixos) com FF_RUMBLE, dá `grab` no evdev
+  físico e repassa tudo pro virtual — chords de desktop intactos, modo jogo
+  intacto, jogos/Kodi passam a ler o virtual; upload/play/stop de FF vira o
+  report `0x0F` a cada 15 ms. Se a ponte falhar ao subir, o daemon segue sem
+  ela (físico direto). `find_controller` ignora devices virtuais (mesmo
+  nome). **Testado em 2026-12-26:** os dois motores isolados via hidraw,
+  efeito FF_RUMBLE 2 s via ioctl no virtual (vibrou), repasse
+  físico→virtual (907 eventos; físico 0 com grab), chords ok, `cargo test`
+  24/24. **Teste em jogo real ok (GTA V) em 2026-12-26:** vibrou; o usuário
+  achou eventos fracos fortes demais, mas decidiu **não** usar rebaixamento
+  global (há situações em que ele quer o máximo; o teto do protocolo é 255).
+  Ficou a opção `controller.rumble_scale` (0–100, padrão 100 = cheia) no
+  config, neutra na prática (100). Ajuste em jogo sem sair dele: segurar
+  `M3+M4` juntos (dois paddles — acesso só deliberado, nunca acidental) +
+  analógico esquerdo ↑/↓ muda a escala de 20 em 20% (0–100) com pulso de
+  confirmação no nível novo — `chords.rumble_adjust: ["m3", "m4"]`, vale em
+  qualquer modo e **não persiste** (restart do serviço volta ao
+  `rumble_scale`). Testado no controle em 2026-12-26 (descida 100→0 com
+  pulsos enfraquecendo, log do daemon casa). O GTA só tem liga/desliga para vibração
+  (o Enhanced ajusta gatilhos adaptativos do DualSense); intensidade por
+  jogo só via Steam Input (`rumble_intensity`), se o jogo for via Steam.
+  Backup do binário pré-ponte removido após o teste em jogo. Está na
+  `main` do rn-pad (GitHub), mas **não no release v1.3.0**, que é o que a step
+  `apps` instala: máquina nova só vibra a partir do release seguinte (release
+  novo só sob mando explícito do usuário). Desligar de vez: `"rumble_bridge": false`.
 - **Dongle Bluetooth Realtek `0bda:a729` (desktop, 2026-12-22):** o firmware
   padrão `0xdfc6d922` (`linux-firmware-realtek`) quebra ao escanear:
   `command 0x2005/0x2041 tx timeout`, `Opcode ... failed: -110`, loop de
@@ -574,14 +622,20 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   terminal do usuário: `chsh -s /usr/bin/zsh` (sem TTY o agente não tem
   como pedir a senha). Depois, logout/login: terminal novo já abre em
   zsh. Máquina nova: `rn-setup apply --only links` + esse `chsh`.
+  Desde 2026-12-26 a step `apps` do rn-setup instala `zsh`,
+  `zsh-syntax-highlighting` e `zsh-completions`; só o `chsh` é manual.
+- **LACT/undervolt da GPU (desktop, 2026-12-26):** `-80` mV estável por horas no
+  GTA; `-100` deu `ring timeout`. Config em `config/hardware/lact/config.yaml`
+  (cópia de `/etc/lact/config.yaml`), instalada à mão com o comando do README,
+  porque nomeia a placa exata. O crash do PengVIn em `dstorage` não é da GPU.
 - **TLP:** não usar por enquanto; ficar com o gerenciamento nativo do Omarchy.
 - **Waybar/Walker:** abandonados; usar o shell/menu novos do Omarchy
   (Quickshell).
 - **Terminal:** decidir e portar a configuração do terminal que o usuário usa
   (o repo antigo tem Alacritty e Ghostty; Omarchy atual usa `foot` por padrão).
-- **Starship:** prompt importante; config antiga em `starship/starship.toml`
-  na `main`; `STARSHIP_CONFIG` já aponta para
-  `$XDG_CONFIG_HOME/starship/starship.toml`.
+- **Starship:** config antiga portada em 2026-12-26 para
+  `config/starship/starship.toml` (step `links`), o caminho para onde
+  `STARSHIP_CONFIG` já apontava sem existir arquivo.
 - **Neovim:** por enquanto deixar básico/não portar a config antiga agora.
 - **Zellij:** segurar por enquanto.
 - **Hyprland em Lua:** discutir caso a caso o que portar dos overrides antigos.
@@ -683,3 +737,5 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   instructions`/`omarchy agent` gerenciam links e execução de agentes.
 - O usuário prefere que pedidos de senha sejam explicados e autorizados antes;
   se o comando precisar de root, mostre o comando exato primeiro.
+- **Auditoria de segredos (2026-12-26):** varredura dos repos publicos do setup (Dotfiles, rn-setup, rn-pad) — working tree, historico completo e assets de release. Nenhuma senha/token encontrada (tokens vivem fora do git; a x-api-key da LG e a constante publica documentada pela propria LG). Identificadores de maquina encontrados (MACs Bluetooth em versoes antigas desta skill, UUIDs de disco/LUKS, IP de LAN e id de workspace em bindings antigos, id de aparelho LG, hostnames .local) foram purgados do historico com reescrita + force-push nos 3 repos, incluindo tags e assets de release reconstruidos. Guarda permanente: `tests/check_secrets.py` no Dotfiles (integrado ao `tests/run.sh`; aceita caminho de outros repos) e `.gitignore` cobrindo estado de runtime (`token`, `client-id`, `calendar-sync.json`, `*.client-key`, `servers_*.json`). Clones antigos do historico anterior precisam de fetch + reset para a nova historia.
+- **IPv6 no scanner (2026-12-26):** a auditoria acima só procurava IPv4 e deixou passar um IPv6 público nas branches `main` e `omarchy` do Dotfiles. As pontas foram limpas e `tests/check_secrets.py` agora cobre IPv6; o histórico do Dotfiles ainda contém o endereço (conferir com `python3 tests/check_secrets.py --history .`).

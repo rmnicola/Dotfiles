@@ -2,9 +2,9 @@
 # GTA VI via PengVIn, sob Gamescope (aninhado no Hyprland), sempre com mods.
 # Detecta o monitor da workspace ativa e escolhe o perfil:
 # - DP-1 (AOC 1440p): gamescope 2560x1440 + config persistida do PengVIn
-#   (preset PS5 Pro, FSR nativo, FG FSR 2x sem guard, HDR off)
+#   (~/.config/PengVIn/config.toml, não versionada: XeSS nativo + XeFG, HDR off)
 # - HDMI-A-1 (TV LG 4K): gamescope 3840x2160 com HDR (flags do rn-pad-steam),
-#   PengVIn em saída 4K, FSR quality (render interno ~1440p), HDR ligado
+#   PengVIn em saída 4K, upscaler em quality (render interno ~1440p), HDR ligado
 PENGVIN="$HOME/.local/share/PengVIn/current/pengvin"
 MODS_ARGS=(--set title.mods="$HOME"/.local/share/PengVIn/mods)
 

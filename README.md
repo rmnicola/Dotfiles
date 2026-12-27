@@ -48,9 +48,10 @@ bash install.sh
 ~/.local/bin/rn-setup           # shows each root command before running it
 ```
 
-Reboot, then the parts that never go into a repository:
+Reboot, then the parts that need you (passwords and accounts):
 
 ```sh
+chsh -s /usr/bin/zsh                # then log out and in
 rn-agenda-contas                    # Google accounts, signing in through Evolution
 rn-agenda-contas --padrao Inteli    # account for new events
 rn-setup apply --only bitwarden     # password typed by the controller chord
@@ -62,13 +63,19 @@ rn-setup apply --only aircon        # LG sign-in
 - Bluetooth devices are paired by hand.
 - By hand for now: Steam and `gamescope`, Hydra
   (`omarchy pkg aur add hydra-launcher-bin`), LACT, and the Emby add-on in Kodi.
+- LACT (desktop GPU only, -80 mV; the file names that exact card):
+
+  ```sh
+  omarchy pkg add lact
+  sudo install -Dm644 config/hardware/lact/config.yaml /etc/lact/config.yaml
+  sudo systemctl enable --now lactd
+  ```
 
 ## XDG policy
 
 - Only `~/.config`, `~/.local`, and `~/.cache` should be standard directories in `$HOME`.
-- The login shell is bash (Omarchy default); its home dotfiles are documented
-  exceptions in `xdg-exceptions.txt`. (An opt-in Zsh config lives in
-  `config/zsh/` but is not wired up by default.)
+- The login shell is Zsh: `~/.zshenv` points it at `~/.config/zsh`. Bash stays as
+  the fallback; both sets of home dotfiles are in `xdg-exceptions.txt`.
 - Shared environment lives in `config/uwsm/env.d/20-user`, sourced by UWSM
   (Hyprland session) and the shell.
 - Remaining dot entries are documented, tested exceptions in `xdg-exceptions.txt`.
