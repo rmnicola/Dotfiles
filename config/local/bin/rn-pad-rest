@@ -1,24 +1,109 @@
 #!/usr/bin/env python3
-"""Rest mode: the current wallpaper, slowly drifting (for OLED panels).
+"""Rest mode: the current theme's wallpapers, slowly drifting (for OLED).
 
-Shows a fullscreen Quickshell surface with the current wallpaper panning
-and breathing very slowly, so no pixel sits still and it is obvious the
-machine is alive and waiting. Wakes on the first real input
+Shows a fullscreen Quickshell surface that starts on the current wallpaper
+and crossfades through the others of the current theme (the user's own for
+that theme included), each panning and breathing very slowly, so no pixel sits still and it is obvious the
+machine is alive and waiting. Works with any wallpaper, new ones included:
+bright ones are dimmed further and videos use a still frame. Wakes on the first real input
 event readable via evdev — physical keyboard, mouse or gamepad (stick
 movement included). Releases and repeats are ignored, so the chord that
 started it does not wake it straight back up. Launched by an rn-pad chord.
 """
 import glob
+import hashlib
+import json
 import os
 import select
 import signal
 import struct
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 EVENT = struct.Struct("llHHi")  # sec, usec, type, code, value
 EV_KEY, EV_REL, EV_ABS = 0x01, 0x02, 0x03
 ABS_DEADBAND = 24  # raw axis units; stick drift/noise stays well below this
+
+MAX_OPACITY = 0.35  # dark wallpapers (the original look)
+MAX_MEAN = 0.06     # mean on-screen brightness allowed (0-1); caps bright ones
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".m4v", ".avi", ".gif")
+
+
+def run(cmd):
+    return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, timeout=10, check=True).stdout
+
+
+def prepare(wallpaper):
+    """Return (still image, opacity) for a wallpaper, cached per file version."""
+    st = os.stat(wallpaper)
+    key = hashlib.sha256(
+        f"{wallpaper}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()[:24]
+    cache = os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+        "rn-pad-rest")
+    os.makedirs(cache, exist_ok=True)
+
+    image = wallpaper
+    if wallpaper.lower().endswith(VIDEO_EXTS):
+        image = os.path.join(cache, key + ".png")
+        if not os.path.exists(image):
+            tmp = os.path.join(cache, key + ".tmp.png")
+            run(["ffmpeg", "-v", "error", "-y", "-i", wallpaper,
+                 "-frames:v", "1", tmp])
+            os.replace(tmp, image)
+
+    meanfile = os.path.join(cache, key + ".mean")
+    try:
+        with open(meanfile) as f:
+            mean = float(f.read())
+    except (OSError, ValueError):
+        mean = float(run(["magick", image, "-background", "black",
+                          "-alpha", "remove", "-sample", "320x320",
+                          "-colorspace", "Gray", "-format", "%[fx:mean]",
+                          "info:"]))
+        with open(meanfile, "w") as f:
+            f.write(str(mean))
+    return image, min(MAX_OPACITY, MAX_MEAN / max(mean, 0.001))
+
+
+def theme_wallpapers(current_dir):
+    """Wallpapers of the current theme, starting from the one in use.
+
+    Same folders and order as omarchy-theme-bg-next.
+    """
+    current = os.path.realpath(os.path.join(current_dir, "background"))
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    folders = [os.path.join(current_dir, "theme", "backgrounds")]
+    try:
+        with open(os.path.join(current_dir, "theme.name")) as f:
+            name = f.read().strip()
+        if name:
+            folders.insert(0, os.path.join(config, "omarchy", "backgrounds", name))
+    except OSError:
+        pass
+    found = sorted({
+        os.path.realpath(p)
+        for d in folders if os.path.isdir(d)
+        for p in (os.path.join(d, n) for n in os.listdir(d))
+        if os.path.isfile(p) and p.lower().endswith(IMAGE_EXTS + VIDEO_EXTS)
+    })
+    if current in found:
+        i = found.index(current)
+        return found[i:] + found[:i]
+    return ([current] if os.path.isfile(current) else []) + found
+
+
+def slide(wallpaper):
+    try:
+        image, opacity = prepare(wallpaper)
+        return {"image": image, "opacity": round(opacity, 4)}
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        # Unknown brightness: leaving it out is the safe choice on OLED.
+        print(f"rn-pad-rest: {wallpaper}: {e}", file=sys.stderr)
+        return None
 
 
 def open_devices():
@@ -68,15 +153,12 @@ def main():
          if os.path.isdir(c)),
         os.path.join(xdg, "rn-pad", "rest-shell"),
     )
-    # Current wallpaper (theme-set maintains this symlink); the surface
-    # drifts it slowly so no pixel sits still. Resolved fresh each launch.
+    # Resolved fresh each launch, so a theme change or a new wallpaper
+    # needs nothing else.
     state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(
         os.path.expanduser("~"), ".local", "state")
-    wallpaper = os.path.realpath(
-        os.path.join(state_home, "omarchy", "current", "background"))
+    current_dir = os.path.join(state_home, "omarchy", "current")
     env = dict(os.environ)
-    if os.path.isfile(wallpaper):
-        env["REST_WALLPAPER"] = wallpaper
     stop = []
 
     def on_signal(signum, frame):
@@ -86,6 +168,10 @@ def main():
     # kill us without cleanup and orphan the surface on screen.
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
+
+    with ThreadPoolExecutor(4) as pool:
+        slides = [x for x in pool.map(slide, theme_wallpapers(current_dir)) if x]
+    env["REST_SLIDES"] = json.dumps(slides)
 
     surface = subprocess.Popen(
         ["qs", "-p", qml_dir],
