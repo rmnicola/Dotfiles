@@ -388,6 +388,14 @@ test_secrets_scan() {
   if python3 "$TEST_ROOT/tests/check_secrets.py" "$tmpleak/repo" >/dev/null 2>&1; then
     fail_test "secrets scan missed a planted MAC/IP leak"
   fi
+  # Alone in the file, so that only the IPv6 rule can catch it.
+  printf 'url = "http://[%s:%s:%s::%s]:3000/"\n' 2804 14c ffff 1 >"$tmpleak/repo/leak.txt"
+  if python3 "$TEST_ROOT/tests/check_secrets.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "secrets scan missed a planted IPv6 leak"
+  fi
+  printf 'a = "::1"\nb = "12:30:45"\nc = "std::fs"\nd = "2001:db8::1"\n' >"$tmpleak/repo/leak.txt"
+  python3 "$TEST_ROOT/tests/check_secrets.py" "$tmpleak/repo" >/dev/null 2>&1 \
+    || fail_test "secrets scan flags harmless text as IPv6"
 }
 
 run_test "bash/sh syntax" test_bash_syntax

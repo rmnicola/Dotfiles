@@ -13,13 +13,14 @@ Usage:
 
 Placeholders that are always OK: the classic documentation MACs, IPs in
 127.0.0.0/8, 0.0.0.0, 255.255.255.255 and the documentation ranges
-192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, nil/repeated-digit UUIDs,
+192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32, nil/repeated-digit UUIDs,
 and the generic placeholder hostnames below.
 The LG ThinQ Connect x-api-key is a fixed public constant published by
 LG itself (not a user secret); it is allowlisted by SHA-256.
 """
 
 import hashlib
+import ipaddress
 import re
 import subprocess
 import sys
@@ -44,6 +45,8 @@ BAD_GLOBS = ("id_rsa*", "id_ed25519*", "credentials*.json", "auth.json", "server
 
 MAC_RE = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}\b")
 IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# Candidates only: ipaddress decides, so times, MACs and "::" operators drop out.
+IPV6_RE = re.compile(r"(?<![\w:.])[0-9A-Fa-f:]*:[0-9A-Fa-f:]*:[0-9A-Fa-f:]*(?![\w:])")
 UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 HOST_RE = re.compile(r"(?<![\w.\-~])([A-Za-z0-9-]+\.(?:local|lan))(?![/\w\-])", re.I)
 RAC_RE = re.compile(r"\bRAC_[A-Za-z0-9_]+\b")
@@ -83,6 +86,17 @@ def ip_is_benign(ip: str) -> bool:
     return ip in BENIGN_IPS or ip.startswith(DOC_IP_PREFIXES) or ip == "192.168.0.255"
 
 
+def ipv6_is_real(text: str) -> bool:
+    """Global, unique-local or link-local address (not ::1, :: or 2001:db8::)."""
+    try:
+        ip = ipaddress.IPv6Address(text)
+    except ValueError:
+        return False
+    if ip in ipaddress.ip_network("2001:db8::/32"):
+        return False
+    return ip.is_global or ip.is_link_local or ip in ipaddress.ip_network("fc00::/7")
+
+
 def uuid_is_fake(value: str) -> bool:
     digits = value.replace("-", "").lower()
     return len(set(digits)) <= 2
@@ -120,6 +134,9 @@ def scan_line(line: str, rel: str):
         elif "Mozilla" not in line and "Chrome/" not in line \
                 and "zsh-syntax-highlighting" not in rel:
             yield "IP", mask(ip)
+    for m in IPV6_RE.finditer(line):
+        if ipv6_is_real(m.group(0)):
+            yield "IPv6", mask(m.group(0))
     for m in UUID_RE.finditer(line):
         if not uuid_is_fake(m.group(0)):
             yield "UUID", mask(m.group(0))
