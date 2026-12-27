@@ -27,6 +27,7 @@ rn-pad/rest-shell           .config/rn-pad/rest-shell
 local/bin/rn-pad-steam      .local/bin/rn-pad-steam
 local/bin/rn-pad-steam-audio .local/bin/rn-pad-steam-audio
 systemd/user/rn-pad.service .config/systemd/user/rn-pad.service
+systemd/user/opencode.service .config/systemd/user/opencode.service
 hypr/monitors.lua           .config/hypr/monitors.lua
 hypr/looknfeel.lua          .config/hypr/looknfeel.lua
 local/bin/rn-pad-tv         .local/bin/rn-pad-tv

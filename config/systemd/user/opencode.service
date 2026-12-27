@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenCode background server
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/opencode serve --service
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
