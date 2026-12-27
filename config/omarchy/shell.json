@@ -1,12 +1,12 @@
 {
   "bar": {
-    "background": "none",
+    "background": "glassy",
     "id": "rnicola.bar",
     "layout": {
       "center": [
         {
           "calendarView": "week",
-          "face": "weekday",
+          "face": "dots",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "rnicola.clock",
@@ -28,20 +28,12 @@
               "zone": "America/Sao_Paulo"
             },
             {
-              "name": "London",
-              "zone": "Europe/London"
-            },
-            {
-              "name": "Dubai",
-              "zone": "Asia/Dubai"
+              "name": "Detroit",
+              "zone": "America/Detroit"
             },
             {
               "name": "Tokyo",
               "zone": "Asia/Tokyo"
-            },
-            {
-              "name": "Los Angeles",
-              "zone": "America/Los_Angeles"
             }
           ],
           "hoverReveal": true,
