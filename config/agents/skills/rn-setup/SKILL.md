@@ -460,8 +460,8 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   voltam. `M1+R3` no Kodi religa os atalhos até o foco sair. Testado injetando
   eventos no evdev do controle. Exige binário do rn-pad posterior ao commit
   `619d0ec`: conferir se já há release com isso antes de usar em máquina nova.
-  **Emby:** servidor `http://seu-emby.local:8096` (não usar IP; o hostname
-  fica assim por decisão do usuário). Em máquina nova, digitar esse endereço no
+  **Emby:** servidor `http://seu-emby.local:8096` (não usar IP; hostname de exemplo —
+  o real só na máquina, nunca versionar). Em máquina nova, digitar esse endereço no
   login do EmbyNextGen; o `servers_*.json` guarda token e nunca é versionado.
 - **Quill, cliente de Telegram (desktop, 2026-12-25):** segue o tema do
   Omarchy **nativamente** (`follow_omarchy`, ligado por padrão; lê

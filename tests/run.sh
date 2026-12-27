@@ -373,7 +373,25 @@ test_zsh_syntax() {
   done
 }
 
+test_secrets_scan() {
+  local tmpleak
+  python3 -m py_compile "$TEST_ROOT/tests/check_secrets.py" || fail_test "check_secrets.py syntax failed"
+  python3 "$TEST_ROOT/tests/check_secrets.py" "$TEST_ROOT" >/dev/null \
+    || fail_test "secrets scan found a secret or machine-specific identifier in tracked files"
+  tmpleak=$(mktemp -d)
+  trap "rm -rf -- $tmpleak" EXIT
+  mkdir -p -- "$tmpleak/repo"
+  # Build the planted leak at runtime so this file holds no literal MAC/IP.
+  { printf 'mac = "%s:%s:%s:%s:%s:%s"\n' 10 22 33 44 55 66
+    printf 'host = "http://%s.%s.%s.%s:3000"\n' 192 168 99 99; } >"$tmpleak/repo/leak.txt"
+  git -C "$tmpleak/repo" init -q
+  if python3 "$TEST_ROOT/tests/check_secrets.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "secrets scan missed a planted MAC/IP leak"
+  fi
+}
+
 run_test "bash/sh syntax" test_bash_syntax
+run_test "secrets scan (repo + planted leak)" test_secrets_scan
 run_test "links module + idempotency + backup" test_links_and_idempotency
 run_test "dry-run does not create files" test_dry_run
 run_test "XDG home check" test_xdg_check

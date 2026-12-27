@@ -15,3 +15,12 @@ auth.json
 
 # Python bytecode
 __pycache__/
+
+# Runtime state of linked configs (never version; see tests/check_secrets.py)
+*.log
+token
+client-id
+calendar-sync.json
+lg-tv-client-key
+*.client-key
+servers_*.json
