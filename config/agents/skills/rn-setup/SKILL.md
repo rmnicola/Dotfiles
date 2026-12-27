@@ -409,10 +409,9 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   pulsos enfraquecendo, log do daemon casa). O GTA só tem liga/desliga para vibração
   (o Enhanced ajusta gatilhos adaptativos do DualSense); intensidade por
   jogo só via Steam Input (`rumble_intensity`), se o jogo for via Steam.
-  Backup do binário pré-ponte removido após o teste em jogo. Está na
-  `main` do rn-pad (GitHub), mas **não no release v1.3.0**, que é o que a step
-  `apps` instala: máquina nova só vibra a partir do release seguinte (release
-  novo só sob mando explícito do usuário). Desligar de vez: `"rumble_bridge": false`.
+  Backup do binário pré-ponte removido após o teste em jogo. Publicado no
+  release v1.4.0 (2026-12-26, autorizado pelo usuário), que a step `apps`
+  instala. Release novo continua só sob mando explícito dele. Desligar de vez: `"rumble_bridge": false`.
 - **Dongle Bluetooth Realtek `0bda:a729` (desktop, 2026-12-22):** o firmware
   padrão `0xdfc6d922` (`linux-firmware-realtek`) quebra ao escanear:
   `command 0x2005/0x2041 tx timeout`, `Opcode ... failed: -110`, loop de
@@ -738,4 +737,4 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
 - O usuário prefere que pedidos de senha sejam explicados e autorizados antes;
   se o comando precisar de root, mostre o comando exato primeiro.
 - **Auditoria de segredos (2026-12-26):** varredura dos repos publicos do setup (Dotfiles, rn-setup, rn-pad) — working tree, historico completo e assets de release. Nenhuma senha/token encontrada (tokens vivem fora do git; a x-api-key da LG e a constante publica documentada pela propria LG). Identificadores de maquina encontrados (MACs Bluetooth em versoes antigas desta skill, UUIDs de disco/LUKS, IP de LAN e id de workspace em bindings antigos, id de aparelho LG, hostnames .local) foram purgados do historico com reescrita + force-push nos 3 repos, incluindo tags e assets de release reconstruidos. Guarda permanente: `tests/check_secrets.py` no Dotfiles (integrado ao `tests/run.sh`; aceita caminho de outros repos) e `.gitignore` cobrindo estado de runtime (`token`, `client-id`, `calendar-sync.json`, `*.client-key`, `servers_*.json`). Clones antigos do historico anterior precisam de fetch + reset para a nova historia.
-- **IPv6 no scanner (2026-12-26):** a auditoria acima só procurava IPv4 e deixou passar um IPv6 público nas branches `main` e `omarchy` do Dotfiles. As pontas foram limpas e `tests/check_secrets.py` agora cobre IPv6; o histórico do Dotfiles ainda contém o endereço (conferir com `python3 tests/check_secrets.py --history .`).
+- **IPv6 no scanner (2026-12-26):** a auditoria acima só procurava IPv4 e deixou passar um IPv6 público nas branches `main` e `omarchy` do Dotfiles. As pontas foram limpas e `tests/check_secrets.py` agora cobre IPv6; o histórico do Dotfiles foi reescrito com force-push nas três branches (autorizado pelo usuário). Conferir com `python3 tests/check_secrets.py --history .`. Backup do histórico antigo, que ainda tem o endereço e nunca deve ser publicado: `~/.local/state/dotfiles/backups/dotfiles-before-ipv6-purge-20261226.bundle`.
