@@ -663,6 +663,15 @@ Sempre que o usuário pedir para instalar uma aplicação, pacote ou ferramenta:
   `omarchy pkg aur add` (decisão do usuário). Atualizam junto com o sistema.
   Pede a senha do sudo, então sem terminal a step devolve `manual_required`.
   Não copiar mais binários para `~/.local/bin`: eles esconderiam os do pacote.
+  **AVISO YapFast (decisão 2026-12-28):** o `yapfast-bin` é mantido por um
+  terceiro único (`land_lmao`, 0 votos) — risco aceito porque está em dia;
+  **a cada setup novo, checar se o Discord oficial em Rust (Phoenix)
+  liberou sem Nitro e, se sim, trocar o `yapfast-bin` por ele e abandonar
+  o YapFast.** O `zapfast-bin` é mantido pelo próprio autor upstream
+  (`crmne`). **Quill (Telegram):** sem pacote AUR confiável
+  (`quill-telegram-bin` abandonado em 2026-11-29), fica pelo bundle
+  oficial em `~/.local/opt/quill` via módulo `apps` do `setup.sh`
+  (só instala se ausente; atualiza pela GUI dele).
 - **Apps de chat (2026-12-21):** instalados via módulo `apps` do `setup.sh` (download dos `.pkg.tar.zst` dos releases oficiais do GitHub para `~/.local`, sem root): **Yapfast** (Discord em Rust, provisório — o cliente oficial em Rust "Phoenix" estava em acesso antecipado Nitro; quando liberar geral, trocar o download no módulo) e **ZapFast** (`crmne/zapfast`, WhatsApp em Rust). Atalhos: `Super+Shift+D` = Discord, `Super+Shift+Z` = ZapFast (`config/hypr/bindings.lua`). **Notificações desktop de WhatsApp/Discord desligadas nos apps:** ZapFast com `notifications: false` + sons `message_sound`/`mention_sound: none` e `group_sounds: false` no settings (hook `99-rn-pad-chat-theme` força `notifications`/`notification_content`; os sons foram desligados direto no settings — token válido é `none`, `off` derruba o arquivo pro default); Yapfast pela UI do app. Um clone `rnicola.notifications` com filtro no daemon foi testado e removido a pedido do usuário (estoque `omarchy.notifications` restaurado); pra recriar: `omarchy plugin clone omarchy.notifications` + descarte no topo de `handleNotification`.
 - **Zsh ativo como shell (2026-12-25):** ver a decisão "Shell" acima.
   No desktop: `~/.zshenv` linkado pela step `links` do rn-setup

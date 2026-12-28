@@ -13,14 +13,16 @@
 # versioned in config/systemd/user/ (links module) and enabled/restarted
 # here when present.
 #
-# Native Rust chat clients from upstream GitHub releases, installed under
-# ~/.local (no root, no AUR): Yapfast (Discord) and ZapFast (WhatsApp),
-# both extracted from their Arch .pkg.tar.zst release assets.
+# Chat clients via AUR -bin packages (pacman-managed): yapfast-bin
+# (Discord, third-party maintainer) and zapfast-bin (WhatsApp, upstream
+# author). Quill (Telegram) has no maintained AUR package, so it comes
+# from the official release bundle into ~/.local/opt/quill and updates
+# itself via its own GUI.
 #
-# Provisional choice: the official Discord client is being rewritten in
-# Rust ("Phoenix", early access for Nitro). When it is available without
-# Nitro, replace the Yapfast download below with the official client —
-# do not treat Yapfast as a permanent decision.
+# WARNING (check on every setup): if the official Rust Discord client
+# ("Phoenix") is available without Nitro, swap yapfast-bin for it and
+# drop YapFast — user decision, 2026-12-28. Do not treat YapFast as
+# permanent; its AUR package has a single third-party maintainer.
 #
 # Firefox: Arch package (extra) via omarchy pkg add. Theme: the built-in
 # "System theme — auto" follows the GNOME light/dark scheme, which Omarchy
@@ -31,76 +33,68 @@
 
 APPS_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rn-setup/apps"
 
-# install_pkg_from_release <repo> <asset-pattern> <label>
-# Skips the download when the installed binary is already the latest
-# release (marker file under ~/.local/state/rn-setup/apps/). Binaries are
-# replaced via rename, never truncated in place (running-app safe).
-install_pkg_from_release() {
-  local repo="$1" pattern="$2" label="$3"
-  local dest="$APPS_CACHE/$label"
-  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/rn-setup/apps/$label.version"
-
+# install_aur_packages <pkg...> — install missing AUR packages via
+# Omarchy's aur helper (falls back to yay), skip ones already present.
+install_aur_packages() {
+  local missing=() pkg
+  for pkg in "$@"; do
+    pacman -Q -- "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+  done
+  if (( ${#missing[@]} == 0 )); then
+    log "AUR packages already installed: $*"
+    return 0
+  fi
   if [[ ${DRY_RUN:-0} == 1 ]]; then
-    log "[dry-run] download $repo asset $pattern (latest) -> $dest (extrai p/ ~/.local; pula se ja atual)"
+    log "[dry-run] install AUR: ${missing[*]} (omarchy pkg aur add)"
     return 0
   fi
-
-  command -v gh >/dev/null 2>&1 || die "gh nao encontrado (necessario p/ baixar $label de $repo)"
-  command -v zstd >/dev/null 2>&1 || command -v tar >/dev/null 2>&1 || die "tar/zstd nao encontrado"
-
-  local tag
-  tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
-  if [[ -n $tag && -f $marker && $(<"$marker") == "$tag" && -x $HOME/.local/bin/$label ]]; then
-    log "$label already current ($tag)"
-    return 0
-  fi
-
-  mkdir -p -- "$dest"
-  rm -f -- "$dest"/*.pkg.tar.zst "$dest"/*SHA256SUMS* "$dest"/*checksum* "$dest"/*checksums* 2>/dev/null || true
-  gh release download --repo "$repo" --pattern "$pattern" --dir "$dest" --clobber \
-    || die "download de $label ($repo) falhou"
-
-  local pkg
-  pkg=$(find "$dest" -maxdepth 1 -name '*.pkg.tar.zst' | head -1)
-  [[ -n $pkg ]] || die "asset .pkg.tar.zst de $label nao encontrado em $dest"
-
-  # Verify against the release checksum file when one is published; a
-  # published checksum file without an entry for this package is an error,
-  # and having no checksum file at all is a loud warning (never silent).
-  gh release download --repo "$repo" --pattern '*SHA256SUMS*' --pattern '*checksums.txt' \
-    --dir "$dest" --clobber >/dev/null 2>&1 || true
-  local sums expected actual
-  sums=$(find "$dest" -maxdepth 1 \( -name '*checksum*' -o -name '*SHA256SUMS*' \) | head -1)
-  if [[ -n $sums ]]; then
-    expected=$(awk -v f="$(basename -- "$pkg")" '$2 == f || $2 == "*" f {print $1; exit}' "$sums")
-    [[ -n $expected ]] || die "checksum de $label publicado sem entrada p/ $(basename -- "$pkg"): $sums"
-    actual=$(sha256sum -- "$pkg" | cut -d' ' -f1)
-    [[ $actual == "$expected" ]] || die "sha256 de $label nao confere ($actual != $expected)"
-    log "sha256 ok: $label"
+  log "installing AUR packages: ${missing[*]}"
+  if command -v omarchy >/dev/null 2>&1; then
+    omarchy pkg aur add "${missing[@]}" || die "omarchy pkg aur add failed: ${missing[*]}"
+  elif command -v yay >/dev/null 2>&1; then
+    yay -S --needed --noconfirm "${missing[@]}" || die "yay failed: ${missing[*]}"
   else
-    warn "sem checksum publicado p/ $label ($repo); prosseguindo sem verificacao"
+    die "omarchy/yay nao encontrado para instalar: ${missing[*]}"
   fi
+  for pkg in "${missing[@]}"; do
+    pacman -Q -- "$pkg" >/dev/null 2>&1 || die "pacote AUR nao instalou: $pkg"
+  done
+}
 
-  local stage f
+# Quill (unofficial Telegram client): official release bundle installed
+# under ~/.local/opt/quill via its own install.sh; the app self-updates
+# via its GUI, so re-runs never overwrite an existing install.
+install_quill() {
+  local dest="$APPS_CACHE/quill" stage bundle
+  if [[ -x $HOME/.local/opt/quill/quill ]]; then
+    log "quill already installed (auto-update pela GUI)"
+    return 0
+  fi
+  if [[ ${DRY_RUN:-0} == 1 ]]; then
+    log "[dry-run] install quill (release shinycake/quill -> ~/.local/opt/quill via install.sh)"
+    return 0
+  fi
+  command -v gh >/dev/null 2>&1 || die "gh nao encontrado (necessario p/ baixar quill de shinycake/quill)"
+  mkdir -p -- "$dest"
+  gh release download --repo shinycake/quill \
+    --pattern 'quill-linux-x86_64-bundle.tar.gz' --dir "$dest" --clobber \
+    || die "download de quill falhou"
+  gh release download --repo shinycake/quill \
+    --pattern 'SHA256SUMS.txt' --dir "$dest" --clobber || true
+  if [[ -f $dest/SHA256SUMS.txt ]]; then
+    (cd "$dest" && sha256sum -c --ignore-missing SHA256SUMS.txt >/dev/null) \
+      || die "sha256 de quill nao confere"
+    log "sha256 ok: quill"
+  fi
   stage=$(mktemp -d)
-  tar -I zstd -xf "$pkg" -C "$stage" || die "extracao de $label falhou"
-  mkdir -p -- "$HOME/.local/bin" "$HOME/.local/share/applications"
-  if [[ -d $stage/usr/bin ]]; then
-    for f in "$stage"/usr/bin/*; do
-      [[ -e $f ]] || continue
-      install -m 0755 -- "$f" "$HOME/.local/bin/.$(basename -- "$f").new"
-      mv -f -- "$HOME/.local/bin/.$(basename -- "$f").new" "$HOME/.local/bin/$(basename -- "$f")"
-    done
-  fi
-  [[ -d $stage/usr/share/applications ]] && cp -a -- "$stage"/usr/share/applications/. "$HOME/.local/share/applications/"
-  [[ -d $stage/usr/share/icons ]] && { mkdir -p -- "$HOME/.local/share/icons"; cp -a -- "$stage"/usr/share/icons/. "$HOME/.local/share/icons/"; }
-  [[ -d $stage/usr/share/pixmaps ]] && { mkdir -p -- "$HOME/.local/share/pixmaps"; cp -a -- "$stage"/usr/share/pixmaps/. "$HOME/.local/share/pixmaps/"; }
+  tar -xzf "$dest/quill-linux-x86_64-bundle.tar.gz" -C "$stage"
+  bundle=$(find "$stage" -maxdepth 2 -name install.sh -printf '%h
+' | head -1)
+  [[ -n $bundle ]] || die "install.sh do quill nao encontrado no bundle"
+  (cd "$bundle" && ./install.sh) || die "install.sh do quill falhou"
   rm -rf -- "$stage"
-  if [[ -n $tag ]]; then
-    mkdir -p -- "$(dirname -- "$marker")"
-    printf '%s\n' "$tag" > "$marker"
-  fi
-  log "installed $label from $pkg"
+  [[ -x $HOME/.local/opt/quill/quill ]] || die "quill nao ficou executavel em ~/.local/opt/quill/quill"
+  log "quill installed em ~/.local/opt/quill (atualizacoes pela GUI dele)"
 }
 
 install_firefox() {
@@ -283,17 +277,18 @@ module_apps() {
   install_firefox
   configure_firefox_theme
   configure_plume
-  install_pkg_from_release "yapfast/yapfast" '*x86_64.pkg.tar.zst' "yapfast"
-  install_pkg_from_release "crmne/zapfast" 'zapfast-*-x86_64.pkg.tar.zst' "zapfast"
+  install_aur_packages yapfast-bin zapfast-bin
+  install_quill
 
   if [[ ${DRY_RUN:-0} == 1 ]]; then
-    log "[dry-run] verify ~/.local/bin/yapfast, ~/.local/bin/zapfast e ~/.local/bin/rn-pad executaveis, firefox e Superwhisper dictation instalados"
+    log "[dry-run] verify pacotes AUR yapfast-bin/zapfast-bin, ~/.local/opt/quill/quill e ~/.local/bin/rn-pad executaveis, firefox e Superwhisper dictation instalados"
     return 0
   fi
-  [[ -x $HOME/.local/bin/yapfast ]] || die "yapfast nao ficou executavel em ~/.local/bin/yapfast"
-  [[ -x $HOME/.local/bin/zapfast ]] || die "zapfast nao ficou executavel em ~/.local/bin/zapfast"
+  pacman -Q yapfast-bin >/dev/null 2>&1 || die "yapfast-bin (AUR) nao instalado"
+  pacman -Q zapfast-bin >/dev/null 2>&1 || die "zapfast-bin (AUR) nao instalado"
+  [[ -x $HOME/.local/opt/quill/quill ]] || die "quill nao ficou executavel em ~/.local/opt/quill/quill"
   [[ -x $HOME/.local/bin/rn-pad ]] || die "rn-pad nao ficou executavel em ~/.local/bin/rn-pad"
-  log "apps ok: Superwhisper dictation + rn-pad + firefox (pacman) + yapfast (Discord) e zapfast (WhatsApp) em ~/.local/bin"
+  log "apps ok: Superwhisper dictation + rn-pad + firefox (pacman) + yapfast-bin/zapfast-bin (AUR) + quill (~/.local/opt)"
 }
 
 verify_apps() {
@@ -320,13 +315,25 @@ verify_apps() {
       warn "firefox theme: pref system-auto ausente em $profile/user.js (rode: ./setup.sh --only apps)"
     fi
   fi
-  for bin in yapfast zapfast rn-pad; do
-    if [[ -x $HOME/.local/bin/$bin ]]; then
-      log "app ok: ~/$bin"
+  for pkg in yapfast-bin zapfast-bin; do
+    if pacman -Q "$pkg" >/dev/null 2>&1; then
+      log "app ok: $pkg (AUR)"
     else
-      warn "app missing: ~/.local/bin/$bin (rode: ./setup.sh --only apps)"
+      warn "app missing: $pkg (rode: ./setup.sh --only apps)"
       failed=1
     fi
   done
+  if [[ -x $HOME/.local/opt/quill/quill ]]; then
+    log "app ok: quill (~/.local/opt/quill)"
+  else
+    warn "app missing: quill (rode: ./setup.sh --only apps)"
+    failed=1
+  fi
+  if [[ -x $HOME/.local/bin/rn-pad ]]; then
+    log "app ok: ~/.local/bin/rn-pad"
+  else
+    warn "app missing: ~/.local/bin/rn-pad (rode: ./setup.sh --only apps)"
+    failed=1
+  fi
   return "$failed"
 }
