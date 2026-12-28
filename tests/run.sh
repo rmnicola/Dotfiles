@@ -429,7 +429,23 @@ test_knowledge_limits() {
   fi
 }
 
+test_manifest_sources_exist() {
+  # Cheap guard for the retired Bash engine's blind spot: every entry of the
+  # *committed* links.manifest (HEAD, so uncommitted WIP lines don't count)
+  # must have its source tracked in HEAD under config/. The Go links step
+  # parses the working-tree manifest, but a committed entry pointing at a
+  # missing source would break a fresh machine.
+  local src dst
+  while read -r src dst; do
+    [[ -n "${src:-}" && "${src:0:1}" != "#" ]] || continue
+    [[ -n "${dst:-}" ]] || fail_test "links.manifest (HEAD) malformed line for source: $src"
+    git -C "$TEST_ROOT" cat-file -e "HEAD:config/$src" \
+      || fail_test "links.manifest (HEAD) source missing in HEAD: config/$src"
+  done < <(git -C "$TEST_ROOT" show HEAD:links.manifest)
+}
+
 run_test "bash/sh syntax" test_bash_syntax
+run_test "committed links.manifest sources exist in HEAD" test_manifest_sources_exist
 run_test "secrets scan (repo + planted leak)" test_secrets_scan
 run_test "knowledge limits (repo + planted overflow)" test_knowledge_limits
 run_test "links module + idempotency + backup" test_links_and_idempotency
