@@ -462,8 +462,10 @@ Panel {
   Process {
     id: iconHomeProcess
     running: true
+    // -type l too: omarchy-themed-icons installs its recolored copies as
+    // symlinks into ~/.local/share/icons/hicolor, which -type f would miss.
     command: ["find", root.home + "/.local/share/icons", "/usr/share/icons", "/usr/share/pixmaps", "/opt",
-      "-maxdepth", "6", "-type", "f",
+      "-maxdepth", "6", "(", "-type", "f", "-o", "-type", "l", ")",
       "(", "-iname", "*.png", "-o", "-iname", "*.svg", "-o", "-iname", "*.xpm", ")"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -1027,9 +1029,21 @@ Panel {
                 enabled: root.opened
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onEntered: root.selectByPointer(sat.index)
                 onExited: root.releasePointer(sat.index)
-                onClicked: root.activate(sat.index)
+                // Right-click: ignore this app for good (persisted into the
+                // widget's shell.json `ignored` list by the helper script).
+                onClicked: function(mouse) {
+                  if (mouse.button === Qt.RightButton) {
+                    var app = sat.modelData
+                    var cls = String((app && app.cls) || (app && app.desktopId) || "")
+                    if (cls) Quickshell.execDetached(["python3", Qt.resolvedUrl("scripts/ignore_app.py").toString().replace("file://", ""), cls])
+                    mouse.accepted = true
+                  } else {
+                    root.activate(sat.index)
+                  }
+                }
               }
             }
           }
