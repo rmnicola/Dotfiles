@@ -99,8 +99,21 @@ Panel {
       // launches" -- portals, agents, MIME shims. Windows of these do open,
       // and counting them is harmless, but one has no business taking a slot
       // away from a real app. Pinning still overrides this: a name typed into
-      // the config is a decision, not an accident.
-      hidden: entry.noDisplay === true
+      // the config is a decision, not an accident. Steam game shortcuts are
+      // the exception: Steam marks every one NoDisplay, yet each is a real
+      // game -- and it only carries a recorded launch when the service saw
+      // it run (e.g. inside gamescope), which is exactly the ranking's gate.
+      hidden: entry.noDisplay === true && !root.isSteamGameEntry(entry)
+    }
+  }
+
+  function isSteamGameEntry(entry) {
+    try {
+      var cmd = String(entry.execString || "")
+      if (!cmd && entry.command) cmd = Array.prototype.join.call(entry.command, " ")
+      return cmd.indexOf("steam://rungameid/") >= 0
+    } catch (e) {
+      return false
     }
   }
 

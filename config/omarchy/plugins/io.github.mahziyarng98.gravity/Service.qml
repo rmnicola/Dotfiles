@@ -202,8 +202,33 @@ Item {
   function recordClass(cls) {
     var name = Orbit.normalizeClass(cls)
     if (!name) return
+    // A gamescope window is a wrapper, not an app: the identity that matters
+    // is the command it is running (and, later, any Steam game launched
+    // inside it). scripts/gamescope_app.py recovers both from the process
+    // tree; unresolved gamescope windows record nothing rather than a blob
+    // class that can never rank.
+    if (Orbit.classKey(name) === "gamescope") {
+      root.resolveGamescope()
+      return
+    }
     root.apps = Orbit.recordLaunch(root.apps, name, root.nowSeconds(), root.describe(name))
     writeDebounce.restart()
+  }
+
+  function recordResolved(desktopId) {
+    var id = String(desktopId || "").trim()
+    if (!id) return
+    root.apps = Orbit.recordLaunch(root.apps, id, root.nowSeconds(), root.describe(id))
+    writeDebounce.restart()
+  }
+
+  function resolveGamescope() {
+    var script = Qt.resolvedUrl("scripts/gamescope_app.py").toString().replace("file://", "")
+    // The watcher dedupes itself per gamescope pid (lock file in the state
+    // dir), so spawning it on every gamescope window is safe.
+    Quickshell.execDetached(["python3", script, "watch"])
+    gamescopeResolve.running = false
+    gamescopeResolve.running = true
   }
 
   function startTracking(): string {
@@ -477,6 +502,15 @@ Item {
     repeat: true
     triggeredOnStart: false
     onTriggered: root.sweep()
+  }
+
+  Process {
+    id: gamescopeResolve
+    command: ["python3", Qt.resolvedUrl("scripts/gamescope_app.py").toString().replace("file://", ""), "resolve"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.recordResolved(text)
+    }
   }
 
   Process {
