@@ -604,7 +604,7 @@ Panel {
       // The theme's own menu scrim, but never less than enough to make the
       // desktop recede: this is a modal the user is aiming inside of, and a
       // readable browser page behind the ring competes with it.
-      color: Util.alpha(Color.menu.scrim, Math.max(0.72, Color.menu.scrim.a))
+      color: Util.alpha(Color.menu.scrim, Math.max(0.42, Color.menu.scrim.a))
       opacity: root.opened ? 1 : 0
 
       // The fade out is deliberately longer than the fade in: it has to hold
@@ -648,7 +648,7 @@ Panel {
       x: Math.max(0, Math.min(parent.width - width, root.menuX))
       y: Math.max(0, Math.min(parent.height - height, root.menuY))
       radius: 12
-      color: Util.alpha(Color.popups.background, 0.97)
+      color: Util.alpha(Color.popups.background, 0.88)
       border.width: 1
       border.color: Util.alpha(root.ink, 0.25)
 
@@ -668,7 +668,7 @@ Panel {
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: root.isPinned(root.menuClass) ? "Desbloquear" : "Lock"
+            text: root.isPinned(root.menuClass) ? "Unlock" : "Lock"
             color: root.ink
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.body
@@ -1049,7 +1049,7 @@ Panel {
                 // Keep the face dark, but not invisible on a black wallpaper:
                 // the lift is the theme's own ink, so it follows any Omarchy
                 // theme rather than hardcoding a grey.
-                color: Util.alpha(Color.popups.background, 0.92)
+                color: Util.alpha(Color.popups.background, 0.78)
                 border.width: sat.selected ? Math.max(1, Style.space(2)) : Math.max(1, Style.space(1))
                 border.color: sat.selected ? root.accentInk : Util.alpha(root.ink, 0.30)
 
