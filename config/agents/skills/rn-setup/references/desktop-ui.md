@@ -22,9 +22,12 @@
   **“Novo…”** abre um evento preenchido no Google Agenda direcionado à conta
   padrão (eventos também podem ser criados no Evolution). Busca 365 dias à frente.
   `calendar-sync.json` e `~/.config/evolution` nunca vão pro git.
-- Máquina nova: `rn-setup apply --only links,calendar`. Atualizar o
-  tmn73.calendar com `omarchy plugin update tmn73.calendar` e conferir que
-  não duplicou o relógio.
+- Máquina nova: `rn-setup apply --only links,calendar`. O plugin é
+  **pinado** (`PluginCommit` no rn-setup, hoje `3184334` = manifest
+  0.10.2): o `plugin add` clona o HEAD e a step faz checkout do pin.
+  Atualizar = revisar o novo commit upstream, mudar `PluginCommit` e
+  re-aplicar — **não** usar `omarchy plugin update` (move pra além do
+  pin) — e conferir que não duplicou o relógio.
 
 ## Workspaces
 - Kanji um–dez no clone `rnicola.workspaces` (só os dez kanji, fonte Zen
