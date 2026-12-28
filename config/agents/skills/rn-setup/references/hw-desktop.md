@@ -5,8 +5,8 @@
   linux-zen/CachyOS). Bom pra jogos (BORE, ADIOS, PREEMPT_DYNAMIC, NTSYNC).
 - **Secure Boot ligado** (systemd-boot, kernel assinado).
 - **Log de kernel panic:** `efi_pstore.pstore_disable=0` em
-  `/etc/cmdline.d/panic-log.conf` + `systemd-pstore.service` (passos no
-  README). Após panic, olhar `/var/lib/systemd/pstore`. Desfazer:
+  `/etc/cmdline.d/panic-log.conf` + `systemd-pstore.service`. Após panic,
+  olhar `/var/lib/systemd/pstore`. Desfazer:
   `omarchy-boot-cmdline unset panic-log` + `omarchy-boot-rebuild`.
 
 ## TPM/LUKS — PCR 7 apenas
@@ -16,10 +16,10 @@
 - **Não fazer:** reintroduzir PCR 9 ou 12; hook de re-enroll automático;
   regravar a chave por causa de kernel. A máquina não precisa resistir a
   ataque físico (acesso local só do usuário, Secure Boot autentica o kernel).
-- Colapso de fallback de senha permanece. Enroll manual: o prompt de
+- O keyslot de senha permanece como fallback. Enroll manual: o prompt de
   passphrase não tem TTY via agente/pkexec (trava) — rodar no terminal do
   usuário. Stamp por boot não é mais exigido (qualquer boot com
-  UUID/PCRs certos vale; rodada root re-test-a o token).
+  UUID/PCRs certos vale; rodada root re-testa o token).
 - **Laptop:** nada de TPM auto-unlock — LUKS pede senha a cada boot.
 - Conferir: `rn-setup verify --only tpm`.
 
@@ -33,32 +33,35 @@
 
 ## USB/Bluetooth
 - **Dongle Realtek `0bda:a729`:** firmware padrão `0xdfc6d922` quebra o scan
-  (`tx timeout`, loop de reset). Fix ativo: override manual
-  `0xddd5c761` (WHQL) em `/usr/lib/firmware/updates/rtl_bt/rtl_bt...bin`
-  (arquivo versionado em `config/hardware/firmware/`, sha256 no step Go
-  `hardware`). Pacote AUR `rtl8761bu-firmware` existe mas ainda não é a
-  fonte usada — validar persistência após reboot.
+  (`tx timeout`, loop de reset). Fix: `0xddd5c761` versionado em
+  `config/hardware/firmware/rtl8761bu_fw.bin`, instalado pela step
+  `hardware` em `/usr/lib/firmware/updates/rtl_bt/rtl8761bu_fw.bin`
+  (validado no boot atual). O pacote AUR `rtl8761bu-firmware` não é a
+  fonte usada.
 - **Onboard MediaTek `13d3:3563` desabilitado** via regra udev versionada
   (`config/udev/60-disable-onboard-bluetooth.rules`): painel e CLI alinham
   no Realtek. Pareamento/bond mora em `/var/lib/bluetooth` (nunca versionar).
 - **Microfone FreeClip 2 (HFP) não confiável:** problema aberto fora desta
-  skill — ver nota local `agent-notes/topicos/freeclip-mic.md`.
+  skill — ver nota local `~/.local/share/agent-notes/topicos/freeclip-mic.md`.
 
 ## Periféricos
 - **LED RGB:** ASUS TUF GAMING B550M-PLUS WIFI II, AURA `0b05:1939`, via
-  `openrgb` (extra). Persistência após boot/suspensão: decisão pendente.
+  `openrgb` (extra). Persistência após boot/suspensão: pendência na nota
+  local de migração.
 - **Mouse VXE V3** (`373b:10c9`): **sem ATK Control** (removido a pedido);
-  tudo pelo ATK HUB oficial via WebHID no navegador. Fallback evdev:
-  input-remapper/keyd (não configura DPI/polling).
-- **Teclado CIDOO QK61:** VIA em `hidraw8`; regra udev versionada
-  `config/udev/60-cidoo-qk61.rules` (dir em `~/Downloads/CIDOO QK61.JSON`,
-  dongle `36b0:3002`). Deve virar parte da step de hardware.
+  tudo pelo ATK HUB oficial via WebHID no navegador (a regra
+  `config/udev/60-atk-mouse.rules` dá o uaccess pro hidraw do receptor).
+  Fallback evdev: input-remapper/keyd (não configura DPI/polling).
+- **Teclado CIDOO QK61:** a step `keyboard` instala a regra
+  `config/udev/60-cidoo-qk61.rules` (uaccess no raw HID com fio
+  `36b0:3035`). Não depender do número volátil `hidrawN`; o dongle 2.4 GHz
+  usa outro PID (`36b0:3002`).
 - **keyd:** `config/keyd/default.conf` → `/etc/keyd/default.conf` (step
-  `keyboard`): CapsLock toque=Esc/segurado=Ctrl; Space segurado =
+  `hardware`, junto do pacote e do serviço): CapsLock toque=Esc/segurado=Ctrl; Space segurado =
   `space_layer` (HJKL=setas, Backspace=Delete, acentos). Acentos dependem de
   dead keys: `config/hypr/input.lua` com `kb_layout=us`,
   `kb_variant=intl`, `kb_options=compose:paus`.
 - **Vader 4 Pro não acorda da suspensão** (testado: suspend deep, dongle
-  `04b4:2412` com Remote Wakeup declarado não gera wake; teclado/mouse
-  acordam). Regra udev de wakeup versionada
+  `04b4:2412` com Remote Wakeup declarado não gera wake; o teclado acordou
+  nesse teste — wake pelo mouse não foi confirmado). Regra udev de wakeup versionada
   (`config/udev/60-flydigi-vader4-wakeup.rules`) — inofensiva, manter.

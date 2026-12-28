@@ -9,16 +9,20 @@
 - **O `setup.sh` em Bash foi removido (2026-12-25) a pedido do usuário. Nunca
   recriar nem estender setup em Bash no Dotfiles.** Os módulos legados em
   `setup/` estão aposentados (só histórico/testes); passo novo é step Go.
-- Ordem das etapas: **hardware → cleanup → apps → links → zsh → verify**
-  (ordem antiga do Bash; no Go, registry: tpm, openrgb, keyboard, cleanup,
-  links, apps). Steps checam o estado e pulam o que já está feito
-  (retomável, idempotente).
+- Ordem: a de `internal/steps/steps.go` (`rn-setup list`): tpm → openrgb →
+  keyboard → hardware → cleanup → links → apps → calendar → bitwarden →
+  aircon. `links` antes de `apps` de propósito (o rn-pad depende da unit
+  linkada). Não há step `zsh` (pacotes em `apps`, config em `links`);
+  `verify` é subcomando. Steps checam estado e pulam o que já está feito.
 - Root agrupado: uma única autorização por módulo/execução sempre que
-  possível (alvo: mínimo de senhas). Sem terminal, root vira erro
-  estruturado (`manual_required`) com o comando exato — nunca prompt
-  automático. TPMLUKS no fluxo padrão **só no desktop**; a branch `laptop`
+  possível (alvo: mínimo de senhas). Sem terminal: falta de privilégio
+  vira `root_required` com o comando exato; etapa que exige uma pessoa
+  (TTY/senha) vira `manual_required`. Nunca prompt automático.
+  TPM/LUKS no fluxo padrão **só no desktop**; a branch `laptop`
   decide o perfil dela depois.
-- Versões de apps/binários: **sempre latest** (nada fixado).
+- Versões de apps/binários das steps: **sempre latest** (nada fixado).
+  Plugins de shell vendorados ficam **pinados** até atualização explícita
+  e revisada.
 
 ## Branches e promoção
 
@@ -53,6 +57,8 @@ apps Omarchy não listados. Não criar o marker
 
 ## Máquina nova
 
-Passo a passo na seção "New machine" do README do Dotfiles. Resumo:
-configurar o agente → `rn-setup apply` (steps na ordem) → passos manuais
-que pedem senha (`chsh`, TPM enroll) no terminal do usuário.
+Passo a passo na seção "New machine" do README do Dotfiles. Para uso
+humano, rodar `rn-setup` (TUI). Em agente: começar com `rn-setup plan
+--json` e aplicar por step; `--yes` só após revisar as ações destrutivas
+(ex.: gate de confirmação do cleanup). Passos que pedem senha/TTY
+(`chsh`, enroll TPM, AUR interativo, logins) ficam no terminal do usuário.

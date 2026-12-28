@@ -1,8 +1,10 @@
 # Aplicativos
 
-Manifesto de apps fica na step `apps` do rn-setup; versões sempre **latest**.
-Método nativo primeiro (Omarchy/`pacman`/AUR); bundle oficial só quando não
-há pacote mantido (Quill).
+Manifesto de apps fica na step `apps` do rn-setup (`Packages`); versões dos
+apps/binários das steps sempre **latest**. Plugins de shell vendorados
+ficam **pinados** até atualização explícita e revisada. Método nativo
+primeiro (Omarchy/`pacman`/AUR/bundle oficial); bundle só quando não há
+pacote mantido (Quill).
 
 ## Chat (AUR -bin)
 - **ZapFast** (`zapfast-bin`, mantido pelo autor upstream `crmne`):
@@ -24,8 +26,11 @@ há pacote mantido (Quill).
 
 ## Quill (Telegram)
 - Bundle oficial em `~/.local/opt/quill` (install.sh do release
-  `shinycake/quill`), **só instala se ausente** — atualiza pela própria GUI.
-- AUR `quill-telegram-bin` existe mas está abandonado/defasado; não usar.
+  `shinycake/quill`); a step `apps` instala e atualiza pro release latest
+  (com sha256) e reaplica `omarchy-themed-icons` depois (o install.sh
+  recopia os ícones originais). O app também se auto-atualiza pela GUI.
+- AUR `quill-telegram-bin` existe, mas o pacote está abandonado/defasado
+  (mantenedor único, sem update desde a criação); não usar.
 - Segue o tema do Omarchy nativamente (`follow_omarchy`); não criar hook de
   cores. Depois de reinstalar, rodar `omarchy-themed-icons` (o install.sh
   recopia o ícone original).
@@ -34,33 +39,44 @@ há pacote mantido (Quill).
 - Tema **System auto** (`default-theme@mozilla.org` via `user.js` do perfil):
   segue o light/dark do GNOME que o Omarchy troca a cada tema.
 - Perfil/cache XDG pinados por `MOZ_LEGACY_PROFILES=0` (`config/uwsm/env.d/20-user`).
-- Cores de paleta por tema **não** são possíveis no FF release (testado:
-  userchrome.css não carrega no 162; tema .xpi não-assinado é removido).
+- Manter System auto: as tentativas de tema por paleta (userChrome.css e
+  .xpi não-assinado) não se mostraram reproduzíveis no FF 162 — não retomar
+  sem novo teste.
 
 ## Outros
 - **SuperWhisper:** backend de ditado do Omarchy (push-to-talk Right Alt via
-  Omarchy; depende do layout intl — ver hw-desktop/keyd).
+  Omarchy; depende do layout intl — ver hw-desktop/keyd). Segue o microfone
+  padrão do sistema; quando o FreeClip (HFP) falha, grava pela interface USB.
 - **Kodi/Emby:** `kodi-gles` + `kodi-addon-peripheral-joystick`; mapa do
-  Vader em `config/kodi/userdata/` (links); login do Emby é manual na UI
-  (`servers_*.json` com token nunca versiona); passthrough HDR na TV ainda
-  não testado.
-- **Hydra Launcher:** AUR (`hydra-launcher-bin`); downloads em `~/Games`
-  (nunca `~/Downloads`); EA FC 27 exige GE-Proton11-19 no registro do jogo.
-- **qBittorrent:** permanente (`extra`); reproduzir com
-  `omarchy pkg add qbittorrent` enquanto a step não o incluir.
+  Vader, `playercorefactory.xml` e `mpv.conf` linkados do Dotfiles — o Kodi
+  delega o vídeo ao mpv externo (`gpu-next`/Vulkan) p/ HDR e tone-mapping.
+  O addon EmbyNextGen e a conta são manuais (login na UI do Kodi; usar
+  hostname em vez de IP — o endereço real fica só na máquina;
+  `servers_*.json` com token nunca versiona). Teste de passthrough HDR na
+  TV fica na nota local de migração.
+- **Hydra Launcher:** manual, fora da step `apps`; instalar com
+  `omarchy pkg aur add hydra-launcher-bin`. Downloads em `~/Games`, nunca
+  `~/Downloads` (quebrava o game drive do UMU-Proton); `/Games` na raiz
+  pertence ao usuário pro default `Z:\Games\` dos instaladores FitGirl;
+  fallback versionado `instalar-repack` força `C:\Games\<nome>` no
+  prefixo. EA FC 27 exige GE-Proton11-19 no registro do jogo.
+- **qBittorrent:** permanente (`extra`), instalado pela step `apps`.
 - **Steam/gaming:** manual, fora do setup (pacotes, drive, formatação).
   O override `config/applications/steam.desktop` (gamescope -f
   `-gamepadui`) continua versionado como launch config.
-- **Ícones tematizados:** gerador `omarchy-themed-icons` (hook 98) recolori
-  ícones de apps a partir da paleta; backups `.orig`; arte, símbolos e
-  monocromáticos são pulados. Ocultar apps do launcher: ver desktop-ui.md.
+- **Ícones tematizados:** gerador `omarchy-themed-icons` (hook 98) recolore
+  ícones de apps a partir da paleta; backups `.orig`; monocromáticos são
+  remapeados preservando a polaridade, arte/símbolos são pulados. Ocultar
+  apps do launcher: ver desktop-ui.md.
 
 ## Plugins de shell versionados como vendor
 - **Plume** (`io.github.qempexe.plume`, v1.1.3 pinado): widget na **tray**
   (sem botão permanente na bar — decisão do usuário); painel só sob demanda
   (`omarchy-shell shell toggle io.github.qempexe.plume` no terminal).
   Settings em `~/.local/state/omarchy-plume/`; seed aprovado em
-  `config/omarchy-plume/` (semear só se ausente).
+  `config/omarchy-plume/` — copiar pra state dir **só se ausente** (a
+  automação existia no módulo Bash aposentado; portar pra step Go é
+  pendência na nota local de migração).
 - **System Updates** (`dizziee.system-updates`, v1.5.0 pinado): widget
   `hoverReveal` na centerEnd logo abaixo do relógio (substitui o stock).
   Patch local: comandos de update com `--noconfirm`/`-y` (só a senha do

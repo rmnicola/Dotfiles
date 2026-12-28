@@ -17,8 +17,10 @@
   5 desenhos escolhidos e guarda `face` no shell.json.
 - Agendas via Evolution (backend eds; o Inteli não oferece o endereço
   secreto iCal). Setup manual: `rn-agenda-contas` + login no Evolution
-  (`rn-agenda-contas --padrao Inteli` define a conta padrão). Painel é só
-  leitura (criar evento na janela do Evolution); busca 365 dias à frente.
+  (`rn-agenda-contas --padrao Inteli` define a conta padrão). A sincronização
+  usa `write: false`: eventos existentes não são editados pelo painel; o campo
+  **“Novo…”** abre um evento preenchido no Google Agenda direcionado à conta
+  padrão (eventos também podem ser criados no Evolution). Busca 365 dias à frente.
   `calendar-sync.json` e `~/.config/evolution` nunca vão pro git.
 - Máquina nova: `rn-setup apply --only links,calendar`. Atualizar o
   tmn73.calendar com `omarchy plugin update tmn73.calendar` e conferir que
@@ -38,12 +40,14 @@
 ## Launcher e dock
 - Clone `rnicola.dock` (service+menu com stub pra capability `appLibrary`);
   `shell.json` com `plugins: rnicola.dock` e `omarchy.dock` desabilitado.
-- Ocultar apps: arquivo `~/.config/omarchy/launcher.hides` (um id por linha)
-  filtrado pelo `AppGrid.qml`, com item Hide no clique direito;
-  `omarchy-launcher-hide <id>` / `--unhide <id>` mexe sem quebrar o symlink.
-  Show Hidden: clique direito na área vazia da grade mostra os ocultos
-  (some ao fechar); clique direito num oculto = Unhide. A busca
-  `Super+Space` (omarchy.menu) **não** aplica essa lista.
+- Ocultar apps: `omarchy-launcher-hide <id>` adiciona o id a
+  `launcher.hides` **e** grava `NoDisplay=true` numa cópia local do
+  `.desktop` em `~/.local/share/applications` — some do grid **e** do
+  AppLibrary/busca (`Super+Space`). `--unhide <id>` desfaz os dois. No grid:
+  botão direito → Hide/Unhide; botão direito na área vazia → **Show Hidden**
+  (re-escaneia entradas `NoDisplay` e volta ao normal ao fechar).
+  Máquina nova: o manifesto reproduz a lista, mas não executa o helper —
+  gerar as cópias locais é passo manual/pendência do setup.
 - A prateleira do dock fica desligada (`dock.visibility: off`); na prática
   o clone ignora o shellConfig terceiro — ver `Dock.qml` no plugin (sem
   config exposta, visibility cai pra off).

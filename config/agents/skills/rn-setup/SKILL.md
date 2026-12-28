@@ -1,13 +1,13 @@
 ---
 name: rn-setup
 description: >
-  Configuração e setup pessoal do Rodrigo em máquinas Omarchy (desktop e
-  laptop). Use sempre que a conversa envolver "minha configuração", "meu
-  setup", dotfiles, repositório Dotfiles, scripts de pós-instalação, pacotes
-  que sempre uso, configuração de terminal/shell (Zsh, Starship, terminais),
-  Neovim, OpenCode, overrides do Hyprland/Omarchy, decisões sobre o que portar
-  da configuração antiga, branches main/desktop/laptop, ou como transformar uma
-  mudança testada em algo reproduzível.
+  Setup pessoal do Rodrigo no Omarchy (desktop e laptop): dotfiles, rn-setup,
+  pós-instalação, pacotes, branches. Use também para mudar ou diagnosticar:
+  rn-pad/controle, TV e troca de tela, descanso de tela, barra, relógio/agenda,
+  workspaces, launcher, Zsh, Starship, foot, teclado/keyd, mouse, Bluetooth,
+  TPM/LUKS, GPU/LACT, Firefox, Kodi/Emby, Hydra, WhatsApp/Discord/Telegram,
+  ar-condicionado. Some-se à skill omarchy: ela diz como o Omarchy funciona;
+  esta, o que o usuário decidiu e onde versionar.
 ---
 
 # rn-setup — configuração pessoal no Omarchy
@@ -19,17 +19,15 @@ description: >
   `~/.config/omarchy/shell.json`). Objetivo: setup pós-instalação rápido,
   reproduzível e XDG-first num repo único de dotfiles.
 
-## Regras (resumo — texto completo no AGENTS.md)
-1. Testar na máquina antes de declarar pronto; depois tornar reproduzível.
-2. **Core versionado, efêmero não.** Default é não commitar: investigação,
-   medição e WIP de sessão vão pra nota local (abaixo), nunca pro repo.
-   Promover só o que uma máquina nova precisa pra ficar igual.
-3. Nada de senha surpresa: `sudo`/`pkexec`/diálogo só com explicação
-   prévia do comando exato + autorização explícita. Sem TTY, o setup
-   devolve `manual_required` em vez de prompt automático.
-4. Branch da máquina (`desktop`); base comum separada pra promoção à `main`.
-5. Segredo e estado de runtime nunca vão pro repo (ele é **público** e o
-   histórico é permanente — remover do HEAD não apaga do histórico).
+## Regras
+Regras permanentes de sessão (testar antes, sudo, core×efêmero, ritual)
+moram no **AGENTS.md global** — valem carregando esta skill ou não.
+Específico deste setup:
+- Branch da máquina (`desktop`); base comum separada pra promoção à `main`.
+- Segredo e estado de runtime nunca vão pro repo (ele é **público** e o
+  histórico é permanente — remover do HEAD não apaga do histórico).
+- Sem TTY: falta de privilégio vira `root_required` (com o comando exato);
+  etapa que exige uma pessoa vira `manual_required`. Nunca prompt automático.
 
 ## Engine de setup: Go (nunca Bash)
 - O `setup.sh` em Bash foi **removido** — não recriar nem estender setup em
@@ -37,8 +35,17 @@ description: >
 - Motor oficial: binário **`rn-setup`** (repo `rmnicola/rn-setup`, steps em
   `internal/steps/<id>`), TUI humana + CLI de agente (`list/plan/apply/
   verify/status`, `--json`, sem prompts). Root agrupado por módulo/execução.
-- Ordem: hardware → cleanup → apps → links → zsh → verify.
-- Máquina nova: seção "New machine" do README do Dotfiles.
+- Ordem: a de `internal/steps/steps.go` (`rn-setup list`):
+  tpm → openrgb → keyboard → hardware → cleanup → links → apps → calendar →
+  bitwarden → aircon. `links` vem antes de `apps` de propósito (o rn-pad
+  depende da unit linkada). Não há step `zsh` (pacotes em `apps`, config em
+  `links`); `verify` é subcomando, não etapa.
+- Binário: `rn-setup` em `~/.local/bin` (build do repo acima). Se faltar:
+  `cd ~/Documents/rn-setup && go build -o ~/.local/bin/rn-setup ./cmd/rn-setup`.
+  `list`/`plan`/`verify`/`status` só leem.
+- Máquina nova: seção "New machine" do README do Dotfiles (fluxo humano =
+  TUI; em agente, `plan --json` e aplicar por step — `--yes` só após
+  revisar as ações destrutivas, ex.: gate do cleanup).
 
 ## Fontes de verdade (uma casa por fato)
 | Fato | Casa canônica |
@@ -61,6 +68,7 @@ description: >
 - **apps, Firefox, chat (AUR), Quill, Kodi, Hydra, Plume, System Updates** → `references/apps.md`
 - **bar, relógio/calendário, workspaces, launcher/dock, foot, browser** → `references/desktop-ui.md`
 - **ar-condicionado LG** → `references/aircon.md`
+- **Zsh, shell, Starship, Neovim, OpenCode, XDG, agentes** → `references/shell.md`
 - **cleanup, steps, branches, máquina nova** → `references/setup.md`
 
 ## Notas locais (efêmero, fora do git)

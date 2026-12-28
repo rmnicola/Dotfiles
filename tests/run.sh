@@ -415,6 +415,18 @@ test_knowledge_limits() {
   if python3 "$TEST_ROOT/tests/check_knowledge.py" "$tmpleak/repo" >/dev/null 2>&1; then
     fail_test "knowledge check missed a banned session-state marker"
   fi
+  # Missing AGENTS.md / references must fail too.
+  python3 -c "print('x'); print('\n'.join('ok %d' % i for i in range(20)))" >"$skilldir/SKILL.md"
+  printf 'name: rn-setup\ndescription: >\n  teste\n\n# skill\n\nreferences/setup.md\n' >"$skilldir/SKILL.md"
+  if python3 "$TEST_ROOT/tests/check_knowledge.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "knowledge check missed missing AGENTS/references"
+  fi
+  # Broken index link (cites a reference that does not exist) must fail.
+  mkdir -p -- "$tmpleak/repo/config/agents/skills/rn-setup/references"
+  printf 'name: rn-setup\ndescription: >\n  teste\n\n# skill\n\nreferences/ghost.md\n' >"$skilldir/SKILL.md"
+  if python3 "$TEST_ROOT/tests/check_knowledge.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "knowledge check missed a broken index link"
+  fi
 }
 
 run_test "bash/sh syntax" test_bash_syntax
