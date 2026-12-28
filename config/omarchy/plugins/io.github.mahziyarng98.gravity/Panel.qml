@@ -554,6 +554,25 @@ Panel {
     onFileChanged: themeColorsFile.reload()
   }
 
+  // Completion stamp written by omarchy-themed-icons when a regeneration
+  // finishes. This is the reliable trigger: a theme switch recreates the
+  // theme directory, which silently kills the colors.toml watch above and
+  // leaves the ring on the old scheme until the shell restarts. The first
+  // load only primes the watch (the initial index build is already running).
+  property bool iconStampPrimed: false
+
+  FileView {
+    id: iconStampFile
+    path: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omarchy/gravity/icons-generated.stamp"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      if (root.iconStampPrimed) { root.iconEpoch++; root.rebuildIconIndexFromDisk() }
+      else root.iconStampPrimed = true
+    }
+    onLoadFailed: { root.iconStampPrimed = true; iconStampFile.setText("") }
+  }
+
   FileView {
     id: usageFile
     path: root.usagePath

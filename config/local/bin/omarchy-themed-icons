@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 try:
@@ -309,6 +310,16 @@ def main():
     cache = USER_ICONS
     if cache.exists():
         subprocess.run(["gtk-update-icon-cache", "-f", str(cache)], capture_output=True)
+    # Gravity watches this stamp: its icon index is a path snapshot taken at
+    # panel creation, so it must re-walk exactly when generation finishes.
+    # (Watching colors.toml alone misses theme switches that recreate the
+    # theme directory, silently killing the watch.)
+    stamp = STATE_HOME / "omarchy/gravity/icons-generated.stamp"
+    try:
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(f"{int(time.time())} {len(themed)}\n")
+    except OSError:
+        pass
     for name in themed:
         print(f"omarchy-themed-icons: {name} recoloreado")
     return 0
