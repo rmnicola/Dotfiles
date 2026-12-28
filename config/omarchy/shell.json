@@ -99,12 +99,6 @@
         },
         {
           "id": "superwhisper.panel"
-        },
-        {
-          "id": "io.github.qempexe.plume"
-        },
-        {
-          "id": "io.github.mahziyarng98.gravity"
         }
       ]
     },
@@ -154,6 +148,12 @@
     },
     {
       "id": "rnicola.background"
+    },
+    {
+      "id": "io.github.mahziyarng98.gravity",
+      "orbitSeconds": 60,
+      "ignored": "",
+      "pinned": "google-chrome"
     }
   ],
   "version": 1
