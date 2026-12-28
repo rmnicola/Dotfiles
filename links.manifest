@@ -35,7 +35,6 @@ hypr/looknfeel.lua          .config/hypr/looknfeel.lua
 local/bin/rn-pad-tv         .local/bin/rn-pad-tv
 local/bin/rn-pad-rest       .local/bin/rn-pad-rest
 local/bin/rn-pad-bitwarden-set .local/bin/rn-pad-bitwarden-set
-local/bin/gta-vi-launch     .local/bin/gta-vi-launch
 hypr/bindings.lua           .config/hypr/bindings.lua
 omarchy/hooks/theme-set.d/99-rn-pad-chat-theme .config/omarchy/hooks/theme-set.d/99-rn-pad-chat-theme
 omarchy/hooks/theme-set.d/98-app-icons .config/omarchy/hooks/theme-set.d/98-app-icons
@@ -43,7 +42,6 @@ hypr/hyprland.lua           .config/hypr/hyprland.lua
 hypr/apps.lua               .config/hypr/apps.lua
 hypr/input.lua              .config/hypr/input.lua
 omarchy/keyboard-layouts    .config/omarchy/keyboard-layouts
-omarchy/icons/papercraft/gta-vi.svg.tpl .config/omarchy/icons/papercraft/gta-vi.svg.tpl
 mpv/mpv.conf                  .config/mpv/mpv.conf
 kodi/userdata/playercorefactory.xml .kodi/userdata/playercorefactory.xml
 kodi/userdata/keymaps/rn-pad.xml .kodi/userdata/keymaps/rn-pad.xml
