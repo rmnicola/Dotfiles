@@ -54,7 +54,7 @@ Reboot, then the parts that need you (passwords and accounts):
 chsh -s /usr/bin/zsh                # then log out and in
 rn-agenda-contas                    # Google accounts, signing in through Evolution
 rn-agenda-contas --padrao Inteli    # account for new events
-rn-setup apply --only bitwarden     # password typed by the controller chord
+rn-setup apply --only bitwarden     # hidden TTY prompt; stores the master password in the session keyring (rn-pad LB+RB+R3 chord types it later)
 rn-setup apply --only aircon        # LG sign-in
 ```
 

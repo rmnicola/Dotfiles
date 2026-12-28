@@ -5,7 +5,7 @@
 - O motor oficial é o binário **`rn-setup`** (repo `rmnicola/rn-setup`, clone
   em `~/Documents/rn-setup`): steps em `internal/steps/<id>`, registradas em
   `steps.go`. TUI (Bubble Tea) e CLI de agente (`list/plan/apply/verify/status`,
-  `--json`/NDJSON, sem prompts) sobre o mesmo motor.
+  `--json` — um JSON único por invocação —, sem prompts) sobre o mesmo motor.
 - **O `setup.sh` em Bash foi removido (2026-12-25) a pedido do usuário. Nunca
   recriar nem estender setup em Bash no Dotfiles.** Os módulos legados em
   `setup/` estão aposentados (só histórico/testes); passo novo é step Go.
