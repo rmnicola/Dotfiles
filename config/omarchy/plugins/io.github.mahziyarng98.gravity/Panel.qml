@@ -58,6 +58,10 @@ Panel {
   property var usageApps: ({})
   property var suggestionIds: []
   property int usageRevision: 0
+  // Bumped on every open: busts the QML image cache so recolored themed
+  // icons (regenerated in place by omarchy-themed-icons on theme change)
+  // are re-read instead of serving the previous scheme's pixels.
+  property int iconEpoch: 0
   // Cursor position (global logical coords) captured when the panel opens;
   // -1 = unknown, orbit falls back to screen centre.
   property int cursorX: -1
@@ -187,15 +191,15 @@ Panel {
     var value = String(name || "").trim()
     if (!value) return ""
     if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
-    if (value.charAt(0) === "/") return Util.fileUrl(value)
+    if (value.charAt(0) === "/") return Util.fileUrl(value) + "?v=" + root.iconEpoch
     // Local themed copies first: omarchy-themed-icons recolors icons into
     // ~/.local/share/icons/hicolor on every theme switch, and the index
     // scores that dir highest — but Quickshell.iconPath would resolve the
     // stock icon theme (Adwaita) first and hide the themed copy.
     var direct = Orbit.bestIconFile(root.iconIndex, [value])
-    if (direct) return Util.fileUrl(direct)
+    if (direct) return Util.fileUrl(direct) + "?v=" + root.iconEpoch
     var themed = Quickshell.iconPath(value, true)
-    if (themed.length > 0) return themed
+    if (themed.length > 0) return themed + "?v=" + root.iconEpoch
     var bundled = Orbit.bundledIconAsset(value)
     return bundled ? Qt.resolvedUrl(bundled) : ""
   }
@@ -285,6 +289,8 @@ Panel {
   // requires logging out is not a trade worth making to avoid it.
 
   function open() {
+    root.iconEpoch++
+    if (!iconHomeProcess.running) iconHomeProcess.running = true
     if (!root.usageStartRequested) {
       root.usageStartRequested = true
       // The service is intentionally dormant until the first user-initiated

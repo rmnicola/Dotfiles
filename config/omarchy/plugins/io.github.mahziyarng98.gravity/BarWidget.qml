@@ -114,15 +114,9 @@ BarWidget {
     }
   }
 
-  IpcHandler {
-    target: "gravity"
-
-    function open(): void { root.routeOpen() }
-    function close(): void { root.routeClose() }
-    function show(): void { root.routeOpen() }
-    function hide(): void { root.routeClose() }
-    function toggle(): void { root.routeToggle() }
-  }
+  // IPC `gravity` moved to Service.qml: the widget is no longer placed
+  // on any bar surface (user preference — zero bar presence), so the
+  // always-loaded service owns the panel and its toggle target.
 
   BarIconButton {
     id: button

@@ -62,7 +62,7 @@ Item {
   readonly property var ignoredClasses: {
     var config = root.shell && root.shell.shellConfig ? root.shell.shellConfig : null
     var id = root.manifest && root.manifest.id ? String(root.manifest.id) : ""
-    if (!config || !id) return []
+    if (!config || !id) return Orbit.parseList(root.gravitySettings.ignored || "")
 
     var entry = null
     var layout = config.bar && config.bar.layout ? config.bar.layout : {}
@@ -81,7 +81,7 @@ Item {
         if (config.plugins[j] && String(config.plugins[j].id) === id) { entry = config.plugins[j]; break }
       }
     }
-    return entry ? Orbit.parseList(entry.ignored) : []
+    return entry ? Orbit.parseList(entry.ignored) : Orbit.parseList(root.gravitySettings.ignored || "")
   }
 
   readonly property var ignoredIndex: {
@@ -256,6 +256,94 @@ Item {
     }
     root.writePending = false
     usageFile.setText(Orbit.serializeStore(root.apps, root.suggestions, root.activated))
+  }
+
+  // ---- Panel host. The widget is deliberately not placed on any bar
+  // surface (user preference: zero bar presence), so this service owns the
+  // panel instance and the `gravity` IPC target instead of BarWidget.qml.
+  property var gravitySettings: ({})
+
+  FileView {
+    id: gravityConfigFile
+    path: (Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/omarchy/shell.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: gravityConfigFile.reload()
+    onLoaded: {
+      try {
+        var cfg = JSON.parse(gravityConfigFile.text())
+        var found = null
+        var layout = cfg.bar && cfg.bar.layout ? cfg.bar.layout : {}
+        var sections = ["left", "center", "right", "centerBegin", "centerEnd", "tray"]
+        for (var si = 0; si < sections.length && !found; si++) {
+          var list = layout[sections[si]] || []
+          for (var i = 0; i < list.length; i++)
+            if (list[i] && list[i].id === "io.github.mahziyarng98.gravity") found = list[i]
+        }
+        if (!found && Array.isArray(cfg.plugins)) {
+          for (var j = 0; j < cfg.plugins.length; j++)
+            if (cfg.plugins[j] && cfg.plugins[j].id === "io.github.mahziyarng98.gravity") found = cfg.plugins[j]
+        }
+        root.gravitySettings = found || {}
+        if (panelLoader.item) root.injectPanelInto(panelLoader.item)
+      } catch (e) {}
+    }
+  }
+
+  property bool panelOpenRequested: false
+
+  function injectPanelInto(target) {
+    if (!target) return
+    if ("bar" in target) target.bar = null
+    if ("settings" in target) target.settings = root.gravitySettings
+    if ("anchorItem" in target) target.anchorItem = null
+    if ("hostWidget" in target) target.hostWidget = null
+  }
+
+  function openPanel() {
+    if (!panelLoader.item) {
+      root.panelOpenRequested = true
+      panelLoader.active = true
+      return
+    }
+    root.panelOpenRequested = false
+    panelLoader.item.open()
+  }
+
+  function closePanel() {
+    root.panelOpenRequested = false
+    if (panelLoader.item) panelLoader.item.close()
+  }
+
+  function togglePanel() {
+    var it = panelLoader.item
+    if ((it && it.opened === true) || root.panelOpenRequested) root.closePanel()
+    else root.openPanel()
+  }
+
+  Loader {
+    id: panelLoader
+    active: false
+    source: Qt.resolvedUrl("Panel.qml")
+    onLoaded: {
+      root.injectPanelInto(item)
+      Qt.callLater(function() {
+        root.injectPanelInto(panelLoader.item)
+        var shouldOpen = root.panelOpenRequested
+        root.panelOpenRequested = false
+        if (shouldOpen && panelLoader.item) panelLoader.item.open()
+      })
+    }
+  }
+
+  IpcHandler {
+    target: "gravity"
+
+    function open(): void { root.openPanel() }
+    function close(): void { root.closePanel() }
+    function show(): void { root.openPanel() }
+    function hide(): void { root.closePanel() }
+    function toggle(): void { root.togglePanel() }
   }
 
   // ---- IPC. `omarchy-shell gravity-usage ...` is a maintenance surface for
