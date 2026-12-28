@@ -323,6 +323,7 @@ Panel {
     cursorProbe.command = ["hyprctl", "cursorpos"]
     cursorProbe.running = true
     usageFile.reload()
+    root.rebuildIconIndexFromDisk()
     // Gravity resolves icons from its own index and Quickshell.iconPath.
     // A shell-wide appLibrary.refreshIcons() rescan is unnecessary here and
     // would add unrelated work while the panel surface maps.
@@ -475,6 +476,19 @@ Panel {
     root.iconIndex = Orbit.parseIconIndex(root.iconListingHome + "\n" + root.iconListingShare)
   }
 
+  // The index maps names to paths, built once per panel lifetime. A theme
+  // switch regenerates themed copies into hicolor seconds after colors.toml
+  // lands; an app whose themed icon exists only there (never under
+  // current/icons) then keeps resolving to the stock file until the shell
+  // restarts. Re-walking on open and on theme change bounds that staleness
+  // to at most the open already in flight when the switch happened.
+  function rebuildIconIndexFromDisk() {
+    iconHomeProcess.running = false
+    iconHomeProcess.running = true
+    iconShareProcess.running = false
+    iconShareProcess.running = true
+  }
+
   Process {
     id: cursorProbe
     stdout: SplitParser {
@@ -526,7 +540,7 @@ Panel {
     path: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omarchy/current/theme/colors.toml"
     watchChanges: true
     printErrors: false
-    onLoaded: root.iconEpoch++
+    onLoaded: { root.iconEpoch++; root.rebuildIconIndexFromDisk() }
     onFileChanged: themeColorsFile.reload()
   }
 
