@@ -230,6 +230,14 @@ def resolve_icon(name):
     return None
 
 
+def scheme_aware(name):
+    # Icons in Omarchy's current icon set (e.g. Papercraft) already follow
+    # the theme's color scheme -- leave them to the theme system and only
+    # recolor icons from outside it.
+    bare = name[:-4] if name.endswith((".png", ".svg", ".xpm")) else name
+    return (STATE_HOME / "omarchy/current/icons" / f"{bare}.svg").exists()
+
+
 def desktop_icons():
     seen = {}
     for d in (DATA_HOME / "applications", Path("/usr/share/applications"),
@@ -257,6 +265,8 @@ def main():
     themed = []
     for icon_name in sorted(desktop_icons()):
         if any(icon_name.startswith(p) for p in SKIP_PREFIXES):
+            continue
+        if scheme_aware(icon_name):
             continue
         src = resolve_icon(icon_name)
         if src is None:
