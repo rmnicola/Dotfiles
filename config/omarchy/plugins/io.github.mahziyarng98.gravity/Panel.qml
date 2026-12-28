@@ -557,20 +557,34 @@ Panel {
   // Completion stamp written by omarchy-themed-icons when a regeneration
   // finishes. This is the reliable trigger: a theme switch recreates the
   // theme directory, which silently kills the colors.toml watch above and
-  // leaves the ring on the old scheme until the shell restarts. The first
-  // load only primes the watch (the initial index build is already running).
+  // leaves the ring on the old scheme until the shell restarts. Polled
+  // instead of watched: a FileView watch on a file that was missing at
+  // panel creation fires for its creation, then never again for later
+  // overwrites. The first load only primes the comparison (the initial
+  // index build is already running).
   property bool iconStampPrimed: false
+  property string iconStampLast: ""
 
   FileView {
     id: iconStampFile
     path: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omarchy/gravity/icons-generated.stamp"
-    watchChanges: true
+    watchChanges: false
     printErrors: false
     onLoaded: {
-      if (root.iconStampPrimed) { root.iconEpoch++; root.rebuildIconIndexFromDisk() }
-      else root.iconStampPrimed = true
+      var stamp = iconStampFile.text().trim()
+      if (root.iconStampPrimed && stamp !== root.iconStampLast) { root.iconEpoch++; root.rebuildIconIndexFromDisk() }
+      root.iconStampLast = stamp
+      root.iconStampPrimed = true
     }
-    onLoadFailed: { root.iconStampPrimed = true; iconStampFile.setText("") }
+    onLoadFailed: root.iconStampPrimed = true
+  }
+
+  Timer {
+    id: iconStampPoll
+    interval: 3000
+    repeat: true
+    running: true
+    onTriggered: iconStampFile.reload()
   }
 
   FileView {
