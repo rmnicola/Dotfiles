@@ -15,6 +15,7 @@ omarchy/shell.json          .config/omarchy/shell.json
 omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 omarchy/plugins/rnicola.dock .config/omarchy/plugins/rnicola.dock
 omarchy/plugins/io.github.qempexe.plume .config/omarchy/plugins/io.github.qempexe.plume
+omarchy/plugins/io.github.mahziyarng98.gravity .config/omarchy/plugins/io.github.mahziyarng98.gravity
 omarchy/plugins/dizziee.system-updates .config/omarchy/plugins/dizziee.system-updates
 omarchy/plugins/rnicola.clock .config/omarchy/plugins/rnicola.clock
 omarchy/plugins/rnicola.menu .config/omarchy/plugins/rnicola.menu

@@ -227,6 +227,17 @@
           "Return"
         ]
       },
+      "gravity": {
+        "buttons": [
+          311,
+          307
+        ],
+        "command": [
+          "omarchy-shell",
+          "gravity",
+          "toggle"
+        ]
+      },
       "theme_picker_left": {
         "buttons": [
           319,
