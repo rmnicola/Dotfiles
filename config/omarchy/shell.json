@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "glassy",
+    "background": "none",
     "id": "rnicola.bar",
     "layout": {
       "center": [
@@ -60,12 +60,6 @@
           "id": "omarchy.tray"
         },
         {
-          "id": "omarchy.bluetooth"
-        },
-        {
-          "id": "rnicola.aircon"
-        },
-        {
           "id": "omarchy.camera"
         },
         {
@@ -80,16 +74,19 @@
           }
         },
         {
+          "id": "rnicola.aircon"
+        },
+        {
           "id": "omarchy.mv7plus"
         },
         {
           "id": "omarchy.audio"
         },
         {
-          "id": "omarchy.network"
+          "id": "omarchy.bluetooth"
         },
         {
-          "id": "omarchy.monitor"
+          "id": "omarchy.network"
         },
         {
           "id": "omarchy.power"
@@ -97,7 +94,13 @@
       ],
       "tray": [
         {
+          "id": "omarchy.monitor"
+        },
+        {
           "id": "superwhisper.panel"
+        },
+        {
+          "id": "io.github.qempexe.plume"
         }
       ]
     },

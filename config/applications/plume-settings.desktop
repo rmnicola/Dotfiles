@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Plume — Configurar cursor
+Comment=Cursor, trilhas, halos e efeitos do Plume (abre quando você quiser reconfigurar)
+Exec=omarchy-shell shell toggle io.github.qempexe.plume
+Icon=/home/rnicola/.config/omarchy/plugins/io.github.qempexe.plume/assets/logo.png
+Terminal=false
+Categories=Settings;Utility;

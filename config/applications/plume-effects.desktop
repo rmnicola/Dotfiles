@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Plume — Alternar efeitos
+Comment=Ligar/desligar trilhas e halos do Plume
+Exec=omarchy-shell io.github.qempexe.plume toggle
+Icon=/home/rnicola/.config/omarchy/plugins/io.github.qempexe.plume/assets/logo.png
+Terminal=false
+Categories=Utility;

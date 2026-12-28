@@ -11,9 +11,12 @@ agents/skills/rn-setup      .pi/agent/skills/rn-setup
 agents/skills/rn-setup      .gemini/config/skills/rn-setup
 agents/skills/rn-setup      .hermes/skills/rn-setup
 applications/steam.desktop  .local/share/applications/steam.desktop
+applications/plume-settings.desktop .local/share/applications/plume-settings.desktop
+applications/plume-effects.desktop  .local/share/applications/plume-effects.desktop
 omarchy/shell.json          .config/omarchy/shell.json
 omarchy/plugins/rnicola.bar .config/omarchy/plugins/rnicola.bar
 omarchy/plugins/rnicola.dock .config/omarchy/plugins/rnicola.dock
+omarchy/plugins/io.github.qempexe.plume .config/omarchy/plugins/io.github.qempexe.plume
 omarchy/plugins/rnicola.clock .config/omarchy/plugins/rnicola.clock
 omarchy/plugins/rnicola.menu .config/omarchy/plugins/rnicola.menu
 omarchy/plugins/rnicola.workspaces .config/omarchy/plugins/rnicola.workspaces
