@@ -63,7 +63,7 @@ rn-setup apply --only aircon        # LG sign-in
 - Bluetooth devices are paired by hand.
 - By hand for now: Steam and `gamescope`, Hydra
   (`omarchy pkg aur add hydra-launcher-bin`), LACT, and the Emby add-on in Kodi.
-- LACT (desktop GPU only, -80 mV; the file names that exact card):
+- LACT (desktop GPU only, -60 mV; the file names that exact card):
 
   ```sh
   omarchy pkg add lact

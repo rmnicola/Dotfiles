@@ -10,6 +10,6 @@ gpus:
     pmfw_options:
       zero_rpm: true
     performance_level: auto
-    voltage_offset: -80
+    voltage_offset: -60
 current_profile: null
 auto_switch_profiles: false
