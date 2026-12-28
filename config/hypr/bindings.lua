@@ -44,3 +44,8 @@ o.bind("SUPER + SHIFT + Z", "WhatsApp (ZapFast)", { launch = "zapfast", focus = 
 -- Todoist (OmaTasks): Quick Add em SUPER+SHIFT+T, registrado pelo plugin;
 -- o bind do Activity (btop) sai daí de vez — btop segue pelo menu/launcher.
 hl.unbind("SUPER + SHIFT + T")
+
+-- Gravity sem gamepad: ALT+clique direito abre no cursor em qualquer
+-- janela (o bind consome o clique, nada chega à janela — igual ao
+-- Super+direito de resize); já aberto, o mesmo gesto fecha.
+o.bind("ALT + mouse:273", "Gravity", "omarchy-shell gravity toggle", { mouse = true })
