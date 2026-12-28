@@ -398,8 +398,28 @@ test_secrets_scan() {
     || fail_test "secrets scan flags harmless text as IPv6"
 }
 
+test_knowledge_limits() {
+  local tmpleak skilldir
+  python3 -m py_compile "$TEST_ROOT/tests/check_knowledge.py" || fail_test "check_knowledge.py syntax failed"
+  python3 "$TEST_ROOT/tests/check_knowledge.py" "$TEST_ROOT" >/dev/null \
+    || fail_test "knowledge limits tripped (skill/references/AGENTS size or session-state marker)"
+  tmpleak=$(mktemp -d)
+  trap "rm -rf -- $tmpleak" EXIT
+  skilldir="$tmpleak/repo/config/agents/skills/rn-setup"
+  mkdir -p -- "$skilldir/references"
+  python3 -c "print('x'); print('\n'.join('linha %d' % i for i in range(201)))" >"$skilldir/SKILL.md"
+  if python3 "$TEST_ROOT/tests/check_knowledge.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "knowledge check missed an oversized SKILL.md"
+  fi
+  printf '# skill\n\nTeste em andamento: nada.\n' >"$skilldir/SKILL.md"
+  if python3 "$TEST_ROOT/tests/check_knowledge.py" "$tmpleak/repo" >/dev/null 2>&1; then
+    fail_test "knowledge check missed a banned session-state marker"
+  fi
+}
+
 run_test "bash/sh syntax" test_bash_syntax
 run_test "secrets scan (repo + planted leak)" test_secrets_scan
+run_test "knowledge limits (repo + planted overflow)" test_knowledge_limits
 run_test "links module + idempotency + backup" test_links_and_idempotency
 run_test "dry-run does not create files" test_dry_run
 run_test "XDG home check" test_xdg_check
