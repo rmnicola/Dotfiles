@@ -22,6 +22,10 @@
       ],
       "centerEnd": [
         {
+          "id": "dizziee.system-updates",
+          "hoverReveal": true
+        },
+        {
           "cities": [
             {
               "name": "Sao Paulo",
@@ -42,9 +46,6 @@
         {
           "hoverReveal": true,
           "id": "omarchy.weather"
-        },
-        {
-          "id": "omarchy.system-update"
         }
       ],
       "left": [
