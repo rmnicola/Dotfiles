@@ -74,9 +74,10 @@ pacote mantido (Quill).
   (sem botão permanente na bar — decisão do usuário); painel só sob demanda
   (`omarchy-shell shell toggle io.github.qempexe.plume` no terminal).
   Settings em `~/.local/state/omarchy-plume/`; seed aprovado em
-  `config/omarchy-plume/` — copiar pra state dir **só se ausente** (a
-  automação existia no módulo Bash aposentado; portar pra step Go é
-  pendência na nota local de migração).
+  `config/omarchy-plume/` — a step `links` do rn-setup copia
+  `settings.json`/`looks.json` pra state dir **só se ausentes**
+  (seed-if-absent, portado do módulo Bash aposentado); settings/looks
+  editados ao vivo pelo Plume são preservados, nunca restaurados.
 - **System Updates** (`dizziee.system-updates`, v1.5.0 pinado): widget
   `hoverReveal` na centerEnd logo abaixo do relógio (substitui o stock).
   Patch local: comandos de update com `--noconfirm`/`-y` (só a senha do
