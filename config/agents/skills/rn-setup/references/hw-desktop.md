@@ -54,10 +54,13 @@
   tudo pelo ATK HUB oficial via WebHID no navegador (a regra
   `config/udev/60-atk-mouse.rules` dá o uaccess pro hidraw do receptor).
   Fallback evdev: input-remapper/keyd (não configura DPI/polling).
-- **Teclado CIDOO QK61:** a step `keyboard` instala a regra
-  `config/udev/60-cidoo-qk61.rules` (uaccess no raw HID com fio
-  `36b0:3035`). Não depender do número volátil `hidrawN`; o dongle 2.4 GHz
-  usa outro PID (`36b0:3002`).
+- **Teclado CIDOO QK61:** a step `keyboard` embute a regra no Go
+  (`RuleContent` em `internal/steps/keyboard`, uaccess no raw HID com fio
+  `36b0:3035`) e a instala em `/etc/udev/rules.d/60-cidoo-qk61.rules` — ela
+  **não** lê o arquivo daqui; a cópia versionada em
+  `config/udev/60-cidoo-qk61.rules` é a referência e tem de ficar idêntica
+  ao `RuleContent`. Não depender do número volátil `hidrawN`; o dongle
+  2.4 GHz usa outro PID (`36b0:3002`).
 - **keyd:** `config/keyd/default.conf` → `/etc/keyd/default.conf` (step
   `hardware`, junto do pacote e do serviço): CapsLock toque=Esc/segurado=Ctrl; Space segurado =
   `space_layer` (HJKL=setas, Backspace=Delete, acentos). Acentos dependem de
