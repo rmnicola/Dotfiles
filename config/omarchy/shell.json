@@ -112,11 +112,13 @@
   },
   "cloneSourceRestores": [
     "rnicola.dock",
-    "rnicola.idle"
+    "rnicola.idle",
+    "rnicola.background"
   ],
   "disabledPlugins": [
     "omarchy.dock",
-    "omarchy.idle"
+    "omarchy.idle",
+    "omarchy.background"
   ],
   "dock": {
     "background": "auto",
@@ -149,6 +151,9 @@
     },
     {
       "id": "io.github.qempexe.plume"
+    },
+    {
+      "id": "rnicola.background"
     }
   ],
   "version": 1

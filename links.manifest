@@ -21,6 +21,7 @@ omarchy/plugins/rnicola.clock .config/omarchy/plugins/rnicola.clock
 omarchy/plugins/rnicola.menu .config/omarchy/plugins/rnicola.menu
 omarchy/plugins/rnicola.workspaces .config/omarchy/plugins/rnicola.workspaces
 omarchy/plugins/rnicola.idle .config/omarchy/plugins/rnicola.idle
+omarchy/plugins/rnicola.background .config/omarchy/plugins/rnicola.background
 omarchy/launcher.hides      .config/omarchy/launcher.hides
 local/bin/omarchy-launcher-hide .local/bin/omarchy-launcher-hide
 foot/foot.ini             .config/foot/foot.ini
