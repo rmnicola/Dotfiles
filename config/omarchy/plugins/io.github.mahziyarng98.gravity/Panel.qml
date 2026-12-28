@@ -604,7 +604,7 @@ Panel {
       // The theme's own menu scrim, but never less than enough to make the
       // desktop recede: this is a modal the user is aiming inside of, and a
       // readable browser page behind the ring competes with it.
-      color: Util.alpha(Color.menu.scrim, Math.max(0.42, Color.menu.scrim.a))
+      color: Util.alpha(Color.menu.scrim, 0.25)
       opacity: root.opened ? 1 : 0
 
       // The fade out is deliberately longer than the fade in: it has to hold
