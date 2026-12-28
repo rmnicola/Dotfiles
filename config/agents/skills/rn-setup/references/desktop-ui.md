@@ -33,9 +33,11 @@
 - **Por número:** monitor = slots 1–10, TV = 11–20. “Workspace 3” dita pelo
   usuário = a da tela em uso (na TV, id 13). Em comandos usar
   `o.workspaces.focus(3)`, nunca o id cru.
-- Rede de proteção em `config/hypr/apps.lua`: janela que abre numa workspace
-  de tela desligada vai pra de mesmo número na tela em uso (follow só se era
-  a ativa). Testado na TV (4→14; 15 não muda).
+- **Pendente:** a rede de proteção em `config/hypr/apps.lua` (janela que abre
+  numa workspace de tela desligada vai pra de mesmo número na tela em uso,
+  follow só se era a ativa) **não está no arquivo commitado** — existe só
+  como WIP local não-commitado, ainda não promovido. Até lá, compilações e
+  comandos seguem com `o.workspaces.focus(n)` (nunca id cru).
 
 ## Launcher e dock
 - Clone `rnicola.dock` (service+menu com stub pra capability `appLibrary`);
