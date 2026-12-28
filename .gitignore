@@ -24,3 +24,6 @@ calendar-sync.json
 lg-tv-client-key
 *.client-key
 servers_*.json
+
+# GTA VI launcher icon: generated locally, not versioned
+config/omarchy/icons/papercraft/gta-vi.svg.tpl
