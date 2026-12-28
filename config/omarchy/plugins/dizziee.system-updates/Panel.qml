@@ -67,11 +67,11 @@ Panel {
   // AUR is the only repo whose command depends on the installed helper; the
   // scanner reports that helper as a fixed enum and it is validated below.
   readonly property var repoUpdateCommands: ({
-    "pacman": "sudo env OMARCHY_ALLOW_DIRECT_PACMAN=1 pacman -Syu; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
-    "flatpak": "flatpak update; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
-    "omarchy": "omarchy update; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
+    "pacman": "sudo env OMARCHY_ALLOW_DIRECT_PACMAN=1 pacman -Syu --noconfirm; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
+    "flatpak": "flatpak update -y; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
+    "omarchy": "omarchy update -y; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
     "plugins": "omarchy plugin update --yes; omarchy theme update; echo; read -n 1 -s -r -p 'Done. Press any key to close'",
-    "mise": "MISE_MINIMUM_RELEASE_AGE=0 mise up; if gum confirm --default=false 'Prune unused mise versions and clear the mise cache?'; then mise prune --yes; mise cache clear; fi; echo; read -n 1 -s -r -p 'Done. Press any key to close'"
+    "mise": "MISE_MINIMUM_RELEASE_AGE=0 mise up -y; if gum confirm --default=false 'Prune unused mise versions and clear the mise cache?'; then mise prune --yes; mise cache clear; fi; echo; read -n 1 -s -r -p 'Done. Press any key to close'"
   })
   readonly property var aurHelpers: ["checkupdates-aur", "yay", "paru"]
 
@@ -175,7 +175,7 @@ Panel {
     if (id === "aur") {
       var helper = String(repo.updater || "")
       if (root.aurHelpers.indexOf(helper) === -1) return ""
-      return helper + (helper === "checkupdates-aur" ? "" : " -Sua")
+      return helper + (helper === "checkupdates-aur" ? "" : " -Sua --noconfirm")
         + "; echo; read -n 1 -s -r -p 'Done. Press any key to close'"
     }
     return Object.prototype.hasOwnProperty.call(root.repoUpdateCommands, id)
