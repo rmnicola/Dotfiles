@@ -289,8 +289,6 @@ Panel {
   // requires logging out is not a trade worth making to avoid it.
 
   function open() {
-    root.iconEpoch++
-    if (!iconHomeProcess.running) iconHomeProcess.running = true
     if (!root.usageStartRequested) {
       root.usageStartRequested = true
       // The service is intentionally dormant until the first user-initiated
@@ -496,6 +494,15 @@ Panel {
         root.rebuildIconIndex()
       }
     }
+  }
+
+  FileView {
+    id: themeColorsFile
+    path: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omarchy/current/theme/colors.toml"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.iconEpoch++
+    onFileChanged: themeColorsFile.reload()
   }
 
   FileView {
