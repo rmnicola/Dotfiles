@@ -66,6 +66,10 @@ Panel {
   // -1 = unknown, orbit falls back to screen centre.
   property int cursorX: -1
   property int cursorY: -1
+  // Chip context menu (right-click): class of the app it targets, "" = closed.
+  property string menuClass: ""
+  property int menuX: 0
+  property int menuY: 0
   // Desktop entries land after the shell starts and change as packages come
   // and go; bumping this re-resolves every name and icon in the ring.
   property int entriesRevision: 0
@@ -225,6 +229,13 @@ Panel {
     return Orbit.iconLetter(app)
   }
 
+  function isPinned(cls) {
+    var k = Orbit.classKey(cls)
+    for (var i = 0; i < root.pinnedClasses.length; i++)
+      if (Orbit.classKey(root.pinnedClasses[i]) === k) return true
+    return false
+  }
+
   // ---- Colour roles. Nothing here is a hex: every value is the live Omarchy
   //      theme, so the orbit re-skins with `omarchy theme set`.
   readonly property color ink: bar ? bar.foreground : Color.foreground
@@ -314,6 +325,7 @@ Panel {
   }
 
   function close() {
+    root.menuClass = ""
     setCenterHoverRevealSuppressed(false)
     root.selectedIndex = -1
     root.cursorActive = false
@@ -614,6 +626,103 @@ Panel {
       onClicked: root.close()
     }
 
+    // Chip context menu: right-click a chip -> Lock (pin) / Hide (zero rank).
+    MouseArea {
+      anchors.fill: parent
+      visible: root.menuClass !== ""
+      enabled: visible
+      acceptedButtons: Qt.AllButtons
+      z: 40
+      onClicked: function(mouse) {
+        root.menuClass = ""
+        mouse.accepted = true
+      }
+    }
+
+    Rectangle {
+      id: appMenu
+      visible: root.menuClass !== ""
+      z: 41
+      width: 190
+      height: 92
+      x: Math.max(0, Math.min(parent.width - width, root.menuX))
+      y: Math.max(0, Math.min(parent.height - height, root.menuY))
+      radius: 12
+      color: Util.alpha(Color.popups.background, 0.97)
+      border.width: 1
+      border.color: Util.alpha(root.ink, 0.25)
+
+      Column {
+        anchors.fill: parent
+        anchors.margins: 8
+        spacing: 4
+
+        Rectangle {
+          width: parent.width
+          height: 36
+          radius: 8
+          color: lockMouse.containsMouse ? Util.alpha(root.ink, 0.12) : "transparent"
+          Behavior on color { ColorAnimation { duration: 120 } }
+          Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.isPinned(root.menuClass) ? "Desbloquear" : "Lock"
+            color: root.ink
+            font.family: root.contentFontFamily
+            font.pixelSize: Style.font.body
+          }
+          MouseArea {
+            id: lockMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+              var cls = root.menuClass
+              root.menuClass = ""
+              if (cls) Quickshell.execDetached(["python3", Qt.resolvedUrl("scripts/toggle_pinned.py").toString().replace("file://", ""), cls])
+              mouse.accepted = true
+            }
+          }
+        }
+
+        Rectangle {
+          width: parent.width
+          height: 36
+          radius: 8
+          color: hideMouse.containsMouse ? Util.alpha(root.ink, 0.12) : "transparent"
+          Behavior on color { ColorAnimation { duration: 120 } }
+          Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: "Hide"
+            color: root.ink
+            font.family: root.contentFontFamily
+            font.pixelSize: Style.font.body
+          }
+          MouseArea {
+            id: hideMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+              var cls = root.menuClass
+              var wasPinned = root.isPinned(cls)
+              root.menuClass = ""
+              if (cls) {
+                Quickshell.execDetached(["omarchy-shell", "gravity-usage", "forget", cls])
+                if (wasPinned) Quickshell.execDetached(["python3", Qt.resolvedUrl("scripts/toggle_pinned.py").toString().replace("file://", ""), cls])
+              }
+              mouse.accepted = true
+            }
+          }
+        }
+      }
+    }
+
     // This surface only covers the anchor's own output, so a click on any
     // other monitor would otherwise just reach whatever is under it there.
     // The ring is modal across the whole session while open, so give every
@@ -877,10 +986,10 @@ Panel {
               Behavior on burst {
                 SequentialAnimation {
                   PauseAnimation {
-                    duration: root.staged ? sat.index * 55 : (root.appCount - 1 - sat.index) * 26
+                    duration: root.staged ? sat.index * 28 : (root.appCount - 1 - sat.index) * 16
                   }
                   NumberAnimation {
-                    duration: root.staged ? 520 : 240
+                    duration: root.staged ? 300 : 180
                     easing.type: root.staged ? Easing.OutBack : Easing.InCubic
                     easing.overshoot: 1.25
                   }
@@ -1038,6 +1147,7 @@ Panel {
               }
 
               MouseArea {
+                id: chipMouse
                 anchors.fill: parent
                 enabled: root.opened
                 hoverEnabled: true
@@ -1045,13 +1155,17 @@ Panel {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onEntered: root.selectByPointer(sat.index)
                 onExited: root.releasePointer(sat.index)
-                // Right-click: ignore this app for good (persisted into the
-                // widget's shell.json `ignored` list by the helper script).
+                // Right-click opens the Lock/Hide menu for this app.
                 onClicked: function(mouse) {
                   if (mouse.button === Qt.RightButton) {
                     var app = sat.modelData
                     var cls = String((app && app.cls) || (app && app.desktopId) || "")
-                    if (cls) Quickshell.execDetached(["python3", Qt.resolvedUrl("scripts/ignore_app.py").toString().replace("file://", ""), cls])
+                    if (cls) {
+                      var pos = chipMouse.mapToItem(null, mouse.x, mouse.y)
+                      root.menuClass = cls
+                      root.menuX = pos.x
+                      root.menuY = pos.y
+                    }
                     mouse.accepted = true
                   } else {
                     root.activate(sat.index)
