@@ -125,7 +125,10 @@ def scan_line(line: str, rel: str):
     for m in MAC_RE.finditer(line):
         if m.group(0).lower() not in PLACEHOLDER_MACS:
             yield "MAC", mask(m.group(0))
-    for m in IPV4_RE.finditer(line):
+    # SVG path/polygon data is numeric soup that mimics IPv4 addresses;
+    # blank those attributes for the IP scan (text content still scanned).
+    ip_line = re.sub(r'\b(?:d|points)="[^"]*"', 'z=""', line) if rel.endswith(".svg") else line
+    for m in IPV4_RE.finditer(ip_line):
         ip = m.group(0)
         if ip_is_benign(ip):
             continue
