@@ -205,8 +205,11 @@ Panel {
     fastPollTimer.interval = 10000
     fastPollTimer.restart()
 
-    var launcher = "omarchy-launch-terminal"
-    root.bar.run(launcher + " bash -c " + Util.shellQuote(cmd))
+    // Floating, centred terminal like Omarchy's own updater. The
+    // presentation wrapper adds the logo + Done prompt, so the plugin's
+    // own hold-open read suffix is stripped before handing over.
+    var bare = cmd.replace(/; echo; read -n 1 -s -r -p 'Done\. Press any key to close'$/, "")
+    root.bar.run("omarchy-launch-floating-terminal-with-presentation " + Util.shellQuote(bare))
   }
 
   function stopFastPoll() {
