@@ -72,3 +72,27 @@
 Daemon stock (`omarchy.notifications`). A regra vigente é nos apps de chat
 (notification/sound off) — ver apps.md. Não há lista de bloqueio por app no
 shell; nada de clone de notificações (testado e removido a pedido).
+
+## Fragilidades em updates do Omarchy
+Sintoma → primeiro lugar quando um update quebrar algo:
+- Bar/painéis somem ou erro de QML no log: API de plugin do shell
+  (BarWidget/Service/PanelWindow/DesktopEntries/appLibrary) — clones
+  `rnicola.*` e Gravity; conferir `/usr/share/omarchy/shell` e o
+  `UPSTREAM.md` de cada plugin vendorizado.
+- Ícones fora do tema: layout de `~/.local/state/omarchy/current/`
+  (`icons/`, `theme/colors.toml`), hooks `theme-set.d` (98-app-icons) e
+  o gerador — launcher resolve ao vivo, Gravity usa índice próprio.
+- `shell.json` muda layout/settings sozinho: schema/migrations do shell;
+  o seed é copy-seed (links não sobrescreve divergente) — conferir live
+  vs seed antes de culpar o plugin.
+- Atalhos param de responder: API Lua do Hyprland (`o.bind`/`hl.unbind`/
+  `o.window` em `config/hypr/*.lua`) e binds via `hyprctl eval` (Todoist).
+- Hide/Show Hidden quebra: mecanismo do launcher (cópias `.desktop`
+  `NoDisplay` + scan do dock clone).
+- `rn-setup` falha num passo: CLI `omarchy-*` usada pelo step
+  (`pkg`/`plugin add`/`install`) renomeada — grepar o step antes de
+  culpar o pacote.
+- Boot/tela/TV errados: drop-ins de cmdline do limine (step `tpm`) e
+  `monitors.lua` (flag `use_tv` em `$XDG_RUNTIME_DIR`).
+- Pacote some/renomeia: apps.md (AURs provisórios de chat; Quill manual
+  com self-update).
