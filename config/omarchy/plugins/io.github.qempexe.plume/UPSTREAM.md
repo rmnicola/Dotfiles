@@ -10,11 +10,12 @@
 
 ## Patches locais (commits neste repo depois do vendor)
 
-- `7b969d0` — widget invisível na bar (slot 0x0 em `qml/BarWidget.qml`);
-  painel só sob demanda via terminal, sem botão permanente na bar.
+- Nenhum desvio de código vigente. O patch `7b969d0` (widget invisível
+  0x0) foi revertido em 2026-12-28 por decisão do usuário: o Plume fica
+  visível na bar (botão do upstream), pois ajustes serão frequentes.
 
-É o único desvio de código em relação à tag: o restante do vendor é
-idêntico ao upstream v1.1.3 (diff conferido na auditoria de 2026-12-28).
+O vendor é idêntico ao upstream v1.1.3 (diff conferido na auditoria de
+2026-12-28).
 
-Ao atualizar o vendor: diff contra a nova tag upstream preservando este
-patch, excluir `preview.png`/`screenshots/` de novo e atualizar esta nota.
+Ao atualizar o vendor: diff contra a nova tag upstream, excluir
+`preview.png`/`screenshots/` de novo e atualizar esta nota.
