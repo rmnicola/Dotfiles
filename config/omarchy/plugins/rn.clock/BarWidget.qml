@@ -14,7 +14,7 @@ import "../tmn73.calendar/QuickAddParser.js" as QuickAddParser
 // keeps updating with `omarchy plugin update tmn73.calendar`.
 Calendar.BarWidget {
   id: root
-  moduleName: "rnicola.clock"
+  moduleName: "rn.clock"
 
   // The plugin's own small vertical label is the only Column in its button.
   // If an update of the plugin ever shows two clocks here, it moved.

@@ -69,7 +69,7 @@
 
 ## Descanso (tela preta OLED)
 - Manual pelo chord M4+L3 (ignora Stay Awake) ou automático pelo clone
-  `rnicola.idle`, que lança `rn-pad-rest` no `idle.screensaver` do
+  `rn.idle`, que lança `rn-pad-rest` no `idle.screensaver` do
   `shell.json` (180s, `lock: 0`). Stay Awake ligado suprime só o automático.
 - Superfície: começa no wallpaper **atual** e cicla pelos do tema a cada
   120s (crossfade), incluindo os pessoais do usuário, com pan/zoom lentos
@@ -82,6 +82,6 @@
   (na prática o gamepad via ACL de sessão; teclado/mouse quando legíveis):
   key-press, movimento relativo e eixo além do deadband; releases/repeats
   ignorados (o próprio chord não acorda). Pelo idle, teclado/mouse acordam
-  também pelo serviço `rnicola.idle`; aberto pelo chord, o gamepad é o
+  também pelo serviço `rn.idle`; aberto pelo chord, o gamepad é o
   garantido. Caveat: uso só de gamepad não reseta o timer Wayland do idle —
   ao entrar o rest, o próximo input do controle acorda na hora.

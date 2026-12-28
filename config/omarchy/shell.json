@@ -1,7 +1,7 @@
 {
   "bar": {
     "background": "none",
-    "id": "rnicola.bar",
+    "id": "rn.bar",
     "layout": {
       "center": [
         {
@@ -9,7 +9,7 @@
           "face": "dots",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "rnicola.clock",
+          "id": "rn.clock",
           "language": "pt",
           "rightClick": "format",
           "verticalFormat": "HH\nmm"
@@ -50,10 +50,10 @@
       ],
       "left": [
         {
-          "id": "rnicola.menu"
+          "id": "rn.menu"
         },
         {
-          "id": "rnicola.workspaces"
+          "id": "rn.workspaces"
         }
       ],
       "right": [
@@ -75,7 +75,7 @@
           }
         },
         {
-          "id": "rnicola.aircon"
+          "id": "rn.aircon"
         },
         {
           "id": "omarchy.mv7plus"
@@ -108,9 +108,9 @@
     "position": "right"
   },
   "cloneSourceRestores": [
-    "rnicola.dock",
-    "rnicola.idle",
-    "rnicola.background"
+    "rn.dock",
+    "rn.idle",
+    "rn.background"
   ],
   "disabledPlugins": [
     "omarchy.dock",
@@ -138,19 +138,19 @@
   },
   "plugins": [
     {
-      "id": "rnicola.dock"
+      "id": "rn.dock"
     },
     {
-      "id": "rnicola.idle"
+      "id": "rn.idle"
     },
     {
-      "id": "rnicola.aircon"
+      "id": "rn.aircon"
     },
     {
       "id": "io.github.qempexe.plume"
     },
     {
-      "id": "rnicola.background"
+      "id": "rn.background"
     },
     {
       "id": "io.github.mahziyarng98.gravity",

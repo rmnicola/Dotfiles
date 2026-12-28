@@ -5,7 +5,7 @@ import qs.Ui
 // clicks do, are Omarchy's own (shell/plugins/menu/BarWidget.qml).
 BarWidget {
   id: root
-  moduleName: "rnicola.menu"
+  moduleName: "rn.menu"
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight

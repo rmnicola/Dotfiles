@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Prepara contas do Google no Evolution, só com a agenda.
 
-O calendário da barra (rnicola.clock / tmn73.calendar) lê as agendas pelo
+O calendário da barra (rn.clock / tmn73.calendar) lê as agendas pelo
 Evolution Data Server. Este programa pergunta nome e e-mail de cada conta e
 grava a descrição dela em ~/.config/evolution/sources (0600). Na primeira vez,
 também liga o painel ao Evolution e a sincronização de 5 em 5 minutos. Nenhuma

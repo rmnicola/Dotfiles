@@ -1,6 +1,6 @@
 # Desktop/UI — bar, launcher, telas
 
-## Barra vertical (clone `rnicola.bar`)
+## Barra vertical (clone `rn.bar`)
 - Fica no Dotfiles e carrega: auto-hide no monitor da TV com janela (encostar
   na borda direita ou trocar de workspace por 2s traz de volta, **empurrando**
   as janelas; em fullscreen não aparece) e `hoverReveal: true` **genérico
@@ -10,7 +10,7 @@
   (ver apps.md), todos hoverReveal.
 
 ## Relógio e calendário
-- Widget `rnicola.clock` no lugar do `omarchy.clock`: desenha só o rótulo
+- Widget `rn.clock` no lugar do `omarchy.clock`: desenha só o rótulo
   vertical (Adwaita Sans, `NativeRendering` sempre — outros modos entortam
   o negrito) e herda do plugin terceiro `tmn73.calendar` (instalado, **não
   habilitado** — habilitar põe um segundo relógio). Clique direito cicla os
@@ -30,9 +30,9 @@
   pin) — e conferir que não duplicou o relógio.
 
 ## Workspaces
-- Kanji um–dez no clone `rnicola.workspaces` (só os dez kanji, fonte Zen
+- Kanji um–dez no clone `rn.workspaces` (só os dez kanji, fonte Zen
   Maru Gothic Bold dentro do plugin); workspace ativo mantém a forma do
-  layout. Botão de menu é o `rnicola.menu` (ensō no lugar do logo).
+  layout. Botão de menu é o `rn.menu` (ensō no lugar do logo).
 - **Por número:** monitor = slots 1–10, TV = 11–20. “Workspace 3” dita pelo
   usuário = a da tela em uso (na TV, id 13). Em comandos usar
   `o.workspaces.focus(3)`, nunca o id cru.
@@ -43,8 +43,8 @@
   comandos seguem com `o.workspaces.focus(n)` (nunca id cru).
 
 ## Launcher e dock
-- Clone `rnicola.dock` (service+menu com stub pra capability `appLibrary`);
-  `shell.json` com `plugins: rnicola.dock` e `omarchy.dock` desabilitado.
+- Clone `rn.dock` (service+menu com stub pra capability `appLibrary`);
+  `shell.json` com `plugins: rn.dock` e `omarchy.dock` desabilitado.
 - Ocultar apps: `omarchy-launcher-hide <id>` adiciona o id a
   `launcher.hides` **e** grava `NoDisplay=true` numa cópia local do
   `.desktop` em `~/.local/share/applications` — some do grid **e** do
@@ -77,7 +77,7 @@ shell; nada de clone de notificações (testado e removido a pedido).
 Sintoma → primeiro lugar quando um update quebrar algo:
 - Bar/painéis somem ou erro de QML no log: API de plugin do shell
   (BarWidget/Service/PanelWindow/DesktopEntries/appLibrary) — clones
-  `rnicola.*` e Gravity; conferir `/usr/share/omarchy/shell` e o
+  `rn.*` e Gravity; conferir `/usr/share/omarchy/shell` e o
   `UPSTREAM.md` de cada plugin vendorizado.
 - Ícones fora do tema: layout de `~/.local/state/omarchy/current/`
   (`icons/`, `theme/colors.toml`), hooks `theme-set.d` (98-app-icons) e

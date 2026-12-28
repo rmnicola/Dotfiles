@@ -8,7 +8,7 @@ import "Modes.js" as Modes
 
 BarWidget {
   id: root
-  moduleName: "rnicola.aircon"
+  moduleName: "rn.aircon"
 
   property bool popupOpen: false
   property var devices: []

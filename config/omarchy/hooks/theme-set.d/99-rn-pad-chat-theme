@@ -5,7 +5,7 @@
 #   (session is restored on relaunch) to apply the new theme live.
 # - ZapFast (WhatsApp): ensure settings theme="system" (fastframe derives
 #   its palette from the Omarchy colors.toml by itself) and notifications
-#   off (system rule; the rnicola.notifications clone drops them anyway).
+#   off (system rule; the rn.notifications clone drops them anyway).
 # Runs on every theme change via Omarchy's theme-set hooks.
 set -u
 

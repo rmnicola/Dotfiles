@@ -1,6 +1,6 @@
 # Ar-condicionado LG ThinQ na barra
 
-- Plugin `rnicola.aircon` (shell.json, seção `right`, entre
+- Plugin `rn.aircon` (shell.json, seção `right`, entre
   `omarchy.agents` e `omarchy.mv7plus`; `omarchy.monitor` está na tray) com
   popup de **um cartão por aparelho**: temperatura do
   ambiente e liga/desliga sempre visíveis; ligado, mostra alvo −/+ e
