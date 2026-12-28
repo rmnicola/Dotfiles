@@ -323,7 +323,6 @@ Panel {
     cursorProbe.command = ["hyprctl", "cursorpos"]
     cursorProbe.running = true
     usageFile.reload()
-    root.rebuildIconIndexFromDisk()
     // Gravity resolves icons from its own index and Quickshell.iconPath.
     // A shell-wide appLibrary.refreshIcons() rescan is unnecessary here and
     // would add unrelated work while the panel surface maps.
@@ -480,8 +479,9 @@ Panel {
   // switch regenerates themed copies into hicolor seconds after colors.toml
   // lands; an app whose themed icon exists only there (never under
   // current/icons) then keeps resolving to the stock file until the shell
-  // restarts. Re-walking on open and on theme change bounds that staleness
-  // to at most the open already in flight when the switch happened.
+  // restarts. Re-walk debounced after a theme change (see
+  // iconRebuildDebounce) rather than on open: two `find` walks plus the
+  // reparse on the open path made opening the ring visibly jank.
   function rebuildIconIndexFromDisk() {
     iconHomeProcess.running = false
     iconHomeProcess.running = true
@@ -535,12 +535,22 @@ Panel {
     }
   }
 
+  // Debounced so the re-walk lands after the icon generator hook has
+  // finished writing the new themed copies (seconds after colors.toml),
+  // not before. Runs in the background while the panel is closed; opening
+  // the ring never pays for it.
+  Timer {
+    id: iconRebuildDebounce
+    interval: 8000
+    onTriggered: root.rebuildIconIndexFromDisk()
+  }
+
   FileView {
     id: themeColorsFile
     path: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/omarchy/current/theme/colors.toml"
     watchChanges: true
     printErrors: false
-    onLoaded: { root.iconEpoch++; root.rebuildIconIndexFromDisk() }
+    onLoaded: { root.iconEpoch++; iconRebuildDebounce.restart() }
     onFileChanged: themeColorsFile.reload()
   }
 
