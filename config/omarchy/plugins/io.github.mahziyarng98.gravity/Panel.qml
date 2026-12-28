@@ -480,7 +480,7 @@ Panel {
     running: true
     // -type l too: omarchy-themed-icons installs its recolored copies as
     // symlinks into ~/.local/share/icons/hicolor, which -type f would miss.
-    command: ["find", root.home + "/.local/share/icons", "/usr/share/icons", "/usr/share/pixmaps", "/opt",
+    command: ["find", root.home + "/.local/share/icons", (Quickshell.env("XDG_STATE_HOME") || (root.home + "/.local/state")) + "/omarchy/current/icons", "/usr/share/icons", "/usr/share/pixmaps", "/opt",
       "-maxdepth", "6", "(", "-type", "f", "-o", "-type", "l", ")",
       "(", "-iname", "*.png", "-o", "-iname", "*.svg", "-o", "-iname", "*.xpm", ")"]
     stdout: StdioCollector {
@@ -986,10 +986,10 @@ Panel {
               Behavior on burst {
                 SequentialAnimation {
                   PauseAnimation {
-                    duration: root.staged ? sat.index * 28 : (root.appCount - 1 - sat.index) * 16
+                    duration: root.staged ? sat.index * 20 : (root.appCount - 1 - sat.index) * 12
                   }
                   NumberAnimation {
-                    duration: root.staged ? 300 : 180
+                    duration: root.staged ? 250 : 160
                     easing.type: root.staged ? Easing.OutBack : Easing.InCubic
                     easing.overshoot: 1.25
                   }

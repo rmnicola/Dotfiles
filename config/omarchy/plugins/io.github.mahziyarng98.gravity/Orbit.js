@@ -169,7 +169,8 @@ function iconFileScore(path) {
   }
 
   var tier = 0
-  if (p.indexOf("/.local/share/icons/") >= 0) tier = 6
+  if (p.indexOf("/omarchy/current/icons/") >= 0) tier = 7
+  else if (p.indexOf("/.local/share/icons/") >= 0) tier = 6
   else if (p.indexOf("/hicolor/") >= 0) tier = 5
   else if (p.indexOf("/usr/share/icons/") >= 0) tier = 4
   else if (p.indexOf("/usr/share/pixmaps/") >= 0) tier = 3
