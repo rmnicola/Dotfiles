@@ -21,6 +21,8 @@
   usuário. Stamp por boot não é mais exigido (qualquer boot com
   UUID/PCRs certos vale; rodada root re-testa o token).
 - **Laptop:** nada de TPM auto-unlock — LUKS pede senha a cada boot.
+  `RN_SETUP_PROFILE=laptop` pula a step `tpm` e a regra de desabilitar o
+  Bluetooth onboard (o laptop usa o dele).
 - Conferir: `rn-setup verify --only tpm`.
 
 ## GPU (LACT) e undervolt

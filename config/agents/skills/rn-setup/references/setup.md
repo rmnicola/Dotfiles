@@ -18,8 +18,10 @@
   possível (alvo: mínimo de senhas). Sem terminal: falta de privilégio
   vira `root_required` com o comando exato; etapa que exige uma pessoa
   (TTY/senha) vira `manual_required`. Nunca prompt automático.
-  TPM/LUKS no fluxo padrão **só no desktop**; a branch `laptop`
-  decide o perfil dela depois.
+  TPM/LUKS no fluxo padrão **só no desktop**: com
+  `RN_SETUP_PROFILE=laptop` a step `tpm` é pulada (LUKS pede senha a
+  cada boot) e a `hardware` não instala a regra que desabilita o
+  Bluetooth onboard. O perfil viaja no argv de root da `hardware`.
 - Versões de apps/binários das steps: **sempre latest** (nada fixado).
   Plugins de shell vendorados ficam **pinados** até atualização explícita
   e revisada.
