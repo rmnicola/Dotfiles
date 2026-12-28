@@ -648,7 +648,7 @@ Panel {
       // the surface open until the last icon has collapsed into the centre.
       Behavior on opacity {
         NumberAnimation {
-          duration: root.opened ? 170 : 380
+          duration: root.opened ? 90 : 200
           easing.type: Easing.OutCubic
         }
       }
@@ -829,8 +829,8 @@ Panel {
         opacity: root.opened ? 1 : 0
         scale: root.opened ? 1 : 0.92
 
-        Behavior on opacity { NumberAnimation { duration: root.opened ? 140 : 260; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: root.opened ? 320 : 240; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: root.opened ? 70 : 160; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: root.opened ? 140 : 140; easing.type: Easing.OutCubic } }
 
         // The track the icons ride. Drawn, not implied: with the ring visible
         // an app that is mid-flight on the way out still reads as heading
@@ -1023,10 +1023,10 @@ Panel {
               Behavior on burst {
                 SequentialAnimation {
                   PauseAnimation {
-                    duration: root.staged ? sat.index * 20 : (root.appCount - 1 - sat.index) * 12
+                    duration: root.staged ? sat.index * 8 : (root.appCount - 1 - sat.index) * 8
                   }
                   NumberAnimation {
-                    duration: root.staged ? 250 : 160
+                    duration: root.staged ? 130 : 110
                     easing.type: root.staged ? Easing.OutBack : Easing.InCubic
                     easing.overshoot: 1.25
                   }
@@ -1052,7 +1052,7 @@ Panel {
                 scale: sat.selected ? 1.16 : 1.0
 
               Behavior on scale {
-                NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+                NumberAnimation { duration: 120; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
               }
 
               // Halo. Two soft circles rather than a blur: cheap, and it
