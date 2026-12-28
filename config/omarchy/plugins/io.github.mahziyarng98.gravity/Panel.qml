@@ -58,6 +58,10 @@ Panel {
   property var usageApps: ({})
   property var suggestionIds: []
   property int usageRevision: 0
+  // Cursor position (global logical coords) captured when the panel opens;
+  // -1 = unknown, orbit falls back to screen centre.
+  property int cursorX: -1
+  property int cursorY: -1
   // Desktop entries land after the shell starts and change as packages come
   // and go; bumping this re-resolves every name and icon in the ring.
   property int entriesRevision: 0
@@ -184,14 +188,14 @@ Panel {
     if (!value) return ""
     if (value.indexOf("file://") === 0 || value.indexOf("image://") === 0) return value
     if (value.charAt(0) === "/") return Util.fileUrl(value)
-    // The theme is asked first, because a theme-aware icon is the right one
-    // when it exists. If it does not (a missing icon-theme directory makes
-    // Quickshell.iconPath return ""), take the cached on-disk index instead
-    // of giving up on this candidate.
-    var themed = Quickshell.iconPath(value, true)
-    if (themed.length > 0) return themed
+    // Local themed copies first: omarchy-themed-icons recolors icons into
+    // ~/.local/share/icons/hicolor on every theme switch, and the index
+    // scores that dir highest — but Quickshell.iconPath would resolve the
+    // stock icon theme (Adwaita) first and hide the themed copy.
     var direct = Orbit.bestIconFile(root.iconIndex, [value])
     if (direct) return Util.fileUrl(direct)
+    var themed = Quickshell.iconPath(value, true)
+    if (themed.length > 0) return themed
     var bundled = Orbit.bundledIconAsset(value)
     return bundled ? Qt.resolvedUrl(bundled) : ""
   }
@@ -288,6 +292,8 @@ Panel {
       // that opt-in for future shell sessions.
       Quickshell.execDetached(["omarchy-shell", "-q", "gravity-usage", "start"])
     }
+    cursorProbe.command = ["hyprctl", "cursorpos"]
+    cursorProbe.running = true
     usageFile.reload()
     // Gravity resolves icons from its own index and Quickshell.iconPath.
     // A shell-wide appLibrary.refreshIcons() rescan is unnecessary here and
@@ -438,6 +444,19 @@ Panel {
 
   function rebuildIconIndex() {
     root.iconIndex = Orbit.parseIconIndex(root.iconListingHome + "\n" + root.iconListingShare)
+  }
+
+  Process {
+    id: cursorProbe
+    stdout: SplitParser {
+      onRead: function(line) {
+        var parts = String(line).split(",")
+        if (parts.length === 2) {
+          var x = parseInt(parts[0].trim()), y = parseInt(parts[1].trim())
+          if (isFinite(x) && isFinite(y)) { root.cursorX = x; root.cursorY = y }
+        }
+      }
+    }
   }
 
   Process {
@@ -640,7 +659,10 @@ Panel {
 
       Item {
         id: stage
-        anchors.centerIn: parent
+        // Centred on the cursor when known (single-output setups: global
+        // coords == panel coords), clamped on-screen; centre otherwise.
+        x: root.cursorX >= 0 ? Math.max(0, Math.min(parent.width - width, root.cursorX - width / 2)) : (parent.width - width) / 2
+        y: root.cursorY >= 0 ? Math.max(0, Math.min(parent.height - height, root.cursorY - height / 2)) : (parent.height - height) / 2
         width: root.stageSize
         height: root.stageSize
         opacity: root.opened ? 1 : 0

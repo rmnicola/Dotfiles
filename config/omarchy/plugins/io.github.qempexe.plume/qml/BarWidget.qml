@@ -38,8 +38,11 @@ BarWidget {
         root.pushShellSettings()
     }
 
-    implicitWidth: button.implicitWidth
-    implicitHeight: button.implicitHeight
+    // User preference: no bar presence at all. A 0x0 slot keeps the widget
+    // instantiated (service + panel routing) without drawing anything,
+    // even in the expanded tray.
+    implicitWidth: 0
+    implicitHeight: 0
 
     ServiceProxy {
         id: bridgeService
@@ -116,6 +119,7 @@ BarWidget {
 
     WidgetButton {
         id: button
+        visible: false
         anchors.fill: parent
         bar: root.bar
         text: "󰇀"                 // a pointer

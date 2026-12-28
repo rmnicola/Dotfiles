@@ -89,8 +89,11 @@ BarWidget {
     if ("hostWidget" in target) target.hostWidget = root
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // User preference: no bar presence at all. A 0x0 slot keeps the widget
+  // instantiated (panel host + IPC) without drawing anything, even in the
+  // expanded tray.
+  implicitWidth: 0
+  implicitHeight: 0
 
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()
@@ -123,6 +126,7 @@ BarWidget {
 
   BarIconButton {
     id: button
+    visible: false
     anchors.fill: parent
     bar: root.bar
     tooltipText: "Gravity"
