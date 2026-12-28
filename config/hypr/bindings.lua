@@ -49,3 +49,6 @@ hl.unbind("SUPER + SHIFT + T")
 -- janela (o bind consome o clique, nada chega à janela — igual ao
 -- Super+direito de resize); já aberto, o mesmo gesto fecha.
 o.bind("ALT + mouse:273", "Gravity", "omarchy-shell gravity toggle", { mouse = true })
+
+-- Alternar tela monitor <-> TV (D de display; o rn-pad-tv decide o lado).
+o.bind("ALT + SHIFT + D", "Alternar tela (monitor/TV)", "rn-pad-tv toggle")
