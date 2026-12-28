@@ -38,7 +38,8 @@ hl.unbind("SUPER + PRINT")
 o.bind("SUPER + ALT + C", "Color picker", "pkill hyprpicker || hyprpicker -a")
 
 -- Chat (Rust nativos, ver modulo apps do setup)
-o.bind("SUPER + SHIFT + D", "Discord (Yapfast)", { launch = "yapfast", focus = "^io\\.github\\.yapfast\\.Yapfast$" })
+hl.unbind("SUPER + SHIFT + Y") -- webapp stock do YouTube: removido (bloatware, ver apps.md)
+o.bind("SUPER + SHIFT + Y", "Discord (Yapfast)", { launch = "yapfast", focus = "^io\\.github\\.yapfast\\.Yapfast$" })
 o.bind("SUPER + SHIFT + Z", "WhatsApp (ZapFast)", { launch = "zapfast", focus = "^zapfast$" })
 
 -- Todoist (OmaTasks): Quick Add em SUPER+SHIFT+T, registrado pelo plugin;
@@ -51,4 +52,4 @@ hl.unbind("SUPER + SHIFT + T")
 o.bind("ALT + mouse:273", "Gravity", "omarchy-shell gravity toggle", { mouse = true })
 
 -- Alternar tela monitor <-> TV (D de display; o rn-pad-tv decide o lado).
-o.bind("ALT + SHIFT + D", "Alternar tela (monitor/TV)", "rn-pad-tv toggle")
+o.bind("SUPER + SHIFT + D", "Alternar tela (monitor/TV)", "rn-pad-tv toggle")

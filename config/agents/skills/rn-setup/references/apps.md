@@ -68,6 +68,14 @@ pacote mantido (Quill).
   ícones de apps a partir da paleta; backups `.orig`; monocromáticos são
   remapeados preservando a polaridade, arte/símbolos são pulados. Ocultar
   apps do launcher: ver desktop-ui.md.
+- **Webapps stock = bloatware até decisão contrária:** os binds
+  `SUPER+SHIFT+*` de webapp do Omarchy (regions/global.lua) existem mesmo
+  sem o webapp instalado. Princípio: remover do `bindings.lua` via
+  `hl.unbind` os que não forem usados — já feito: YouTube. Pendentes de
+  decisão por app: ChatGPT (A), Grok, Calendar/Email do HEY (C/E),
+  WhatsApp web (conflita com ZapFast nativo), Google Messages, Google
+  Photos (P), Google Maps (S), X e X Post. Não remover bind de webapp
+  instalado sem confirmar uso.
 
 ## Plugins de shell versionados como vendor
 - **Plume** (`io.github.qempexe.plume`, v1.1.3 pinado): widget na **tray**
