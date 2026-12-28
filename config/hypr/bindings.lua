@@ -40,3 +40,7 @@ o.bind("SUPER + ALT + C", "Color picker", "pkill hyprpicker || hyprpicker -a")
 -- Chat (Rust nativos, ver modulo apps do setup)
 o.bind("SUPER + SHIFT + D", "Discord (Yapfast)", { launch = "yapfast", focus = "^io\\.github\\.yapfast\\.Yapfast$" })
 o.bind("SUPER + SHIFT + Z", "WhatsApp (ZapFast)", { launch = "zapfast", focus = "^zapfast$" })
+
+-- Todoist (OmaTasks): Quick Add em SUPER+SHIFT+T, registrado pelo plugin;
+-- o bind do Activity (btop) sai daí de vez — btop segue pelo menu/launcher.
+hl.unbind("SUPER + SHIFT + T")
