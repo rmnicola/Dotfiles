@@ -256,11 +256,33 @@ install_superwhisper() {
   log "superwhisper dictation ok (backend superwhisper; Right Alt PTT via Omarchy)"
 }
 
+configure_plume() {
+  # Seed Plume settings (XDG_STATE, written by its GUI panel) from the
+  # Dotfiles snapshot, only when absent — after first run the GUI state
+  # wins and is re-exported here manually. Plugin itself is vendored under
+  # config/omarchy/plugins/io.github.qempexe.plume (links module).
+  local src="$REPO_ROOT/config/omarchy-plume"
+  local dst="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-plume"
+  local f
+  if [[ ${DRY_RUN:-0} == 1 ]]; then
+    log "[dry-run] plume: seed de settings para $dst (se ausente)"
+    return 0
+  fi
+  mkdir -p -- "$dst"
+  for f in settings.json looks.json; do
+    if [[ ! -e $dst/$f && -f $src/$f ]]; then
+      cp -- "$src/$f" "$dst/$f"
+      log "plume: seed $f -> $dst/$f"
+    fi
+  done
+}
+
 module_apps() {
   install_superwhisper
   install_rn_pad
   install_firefox
   configure_firefox_theme
+  configure_plume
   install_pkg_from_release "yapfast/yapfast" '*x86_64.pkg.tar.zst' "yapfast"
   install_pkg_from_release "crmne/zapfast" 'zapfast-*-x86_64.pkg.tar.zst' "zapfast"
 
