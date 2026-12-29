@@ -322,9 +322,9 @@
           315
         ],
         "command": [
-          "hyprctl",
-          "dispatch",
-          "fullscreen"
+          "sh",
+          "-c",
+          "HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -1) hyprctl dispatch window.fullscreen()"
         ]
       },
       "close_alt": {
@@ -333,9 +333,9 @@
           310
         ],
         "command": [
-          "hyprctl",
-          "dispatch",
-          "closewindow"
+          "sh",
+          "-c",
+          "HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -1) hyprctl dispatch window.close()"
         ]
       }
     },
