@@ -16,16 +16,7 @@
     "rumble_bridge": true,
     "rumble_scale": 100,
     "fallback_name_contains": "8BitDo Pro 2",
-    "fallback_code_remap": [
-      [
-        305,
-        308
-      ],
-      [
-        308,
-        305
-      ]
-    ]
+    "fallback_code_remap": []
   },
   "desktop": {
     "trigger_threshold": 64,
@@ -325,7 +316,7 @@
       },
       "rest_alt": {
         "buttons": [
-          315,
+          316,
           317
         ],
         "command": [
