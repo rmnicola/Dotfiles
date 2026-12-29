@@ -64,13 +64,6 @@
         ],
         "on_release": true
       },
-      "back": {
-        "type": "key",
-        "keys": [
-          "leftmeta",
-          "tab"
-        ]
-      },
       "start": {
         "type": "key",
         "keys": [
