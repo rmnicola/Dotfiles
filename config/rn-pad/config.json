@@ -315,6 +315,28 @@
         "command": [
           "rn-pad-rest"
         ]
+      },
+      "fullscreen_alt": {
+        "buttons": [
+          314,
+          315
+        ],
+        "command": [
+          "hyprctl",
+          "dispatch",
+          "fullscreen"
+        ]
+      },
+      "close_alt": {
+        "buttons": [
+          315,
+          310
+        ],
+        "command": [
+          "hyprctl",
+          "dispatch",
+          "closewindow"
+        ]
       }
     },
     "type_text": {
