@@ -56,6 +56,17 @@
   primeiro (roteia, manda WOL, não espera rede); SSAP mudo ≠ painel apagado
   (Wi-Fi pode estar fora) — sem rollback: chord de novo volta pro monitor.
 - Notificação **“Ligando TV”/“Desligando TV”** a cada transição real de energia.
+- **TV nova/reinstalação (valores só na máquina, nunca commitados):** o seed
+  versionado tem placeholders. A cada instalação: resolver o hostname mDNS
+  real dela, tirar o MAC da tabela de vizinhos/ARP após um ping **na
+  interface em uso** (Wi-Fi e ethernet têm MACs diferentes — o config
+  guarda só um; trocou a interface, troca o MAC), gravar hostname/MAC/
+  broadcast no config local e fazer o handshake com `rn-pad-tv pair`
+  (aceitar o popup na TV; client-key fica em `~/.local/state/rn-pad/`).
+  O setup pode assistir descoberta/pair, mas IP, MAC e chave são estado
+  local por máquina. C1/webOS 6: WoL por pacote exige *TV On With Mobile
+  → Turn on via Wi-Fi* ligado e *Quick Start+* **desligado**; EDID/HDMI na
+  lista ≠ painel ligado — provar wake por ping/SSAP pós-boot.
 - Áudio default do sistema fica sempre no analógico (decisão); os scripts
   só herdam/preservam isso: `rn-pad-steam` herda o sink padrão via
   `PULSE_SINK` (não força o analógico) e `rn-pad-steam-audio` silencia a UI
