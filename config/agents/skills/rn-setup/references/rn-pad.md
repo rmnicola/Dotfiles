@@ -9,6 +9,12 @@
   (step `apps` instala release latest com sha256), log em
   `~/.local/state/rn-pad/daemon.log`, config em `~/.config/rn-pad/config.json`
   (linkado do Dotfiles).
+- **Fallback 8BitDo em máquina nova exige a próxima release:** a step `apps`
+  baixa o asset da release latest do GitHub; um build local é preservado
+  quando `rn-pad --version` >= tag, mas o fallback (Vader→8BitDo, remap,
+  perfil por dispositivo, precedência de chords) só chega a um setup novo
+  depois de publicar a release nova — decisão explícita do usuário; nunca
+  criar tag/release automática.
 - **Release/tag só sob mando explícito do usuário** — nunca automático por
   commit/fix.
 
@@ -57,7 +63,9 @@
   (Wi-Fi pode estar fora) — sem rollback: chord de novo volta pro monitor.
 - Notificação **“Ligando TV”/“Desligando TV”** a cada transição real de energia.
 - **TV nova/reinstalação (valores só na máquina, nunca commitados):** o seed
-  versionado tem placeholders. A cada instalação: resolver o hostname mDNS
+  versionado (`config/rn-pad-tv/config.json`, placeholders) é copiado pela
+  step `links` para `~/.config/rn-pad-tv/config.json` só se ausente; edições
+  locais são preservadas. A cada instalação: resolver o hostname mDNS
   real dela, tirar o MAC da tabela de vizinhos/ARP após um ping **na
   interface em uso** (Wi-Fi e ethernet têm MACs diferentes — o config
   guarda só um; trocou a interface, troca o MAC), gravar hostname/MAC/

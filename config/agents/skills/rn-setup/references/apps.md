@@ -86,6 +86,12 @@ pacote mantido (Quill).
   `settings.json`/`looks.json` pra state dir **só se ausentes**
   (seed-if-absent, portado do módulo Bash aposentado); settings/looks
   editados ao vivo pelo Plume são preservados, nunca restaurados.
+- **Todoist/OmaTasks** (`crmne.todoist`, v1.6.0 pinado, upstream
+  `crmne/omatasks`): vendor sem `screenshots/`/preview/dev; widget na seção
+  `right` e preferências (`views.json`: atalho `SUPER + SHIFT + T`, ícone na
+  bar) semeadas em `config/omarchy-todoist/views.json` pela step `links`
+  (seed-if-absent; o plugin escreve no live). Token fica só em
+  `~/.config/omarchy-todoist/token` (0600, digitado na UI; nunca versionar).
 - **System Updates** (`dizziee.system-updates`, v1.5.0 pinado): widget
   `hoverReveal` na centerEnd logo abaixo do relógio (substitui o stock).
   Patch local: comandos de update com `--noconfirm`/`-y` (só a senha do

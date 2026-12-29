@@ -75,6 +75,9 @@
           }
         },
         {
+          "id": "crmne.todoist"
+        },
+        {
           "id": "rn.aircon"
         },
         {
@@ -156,7 +159,7 @@
       "id": "io.github.mahziyarng98.gravity",
       "orbitSeconds": 60,
       "ignored": "",
-      "pinned": "google-chrome"
+      "pinned": "google-chrome, org.omarchy.claude, Kodi, steam"
     }
   ],
   "version": 1
