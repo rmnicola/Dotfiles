@@ -5,14 +5,27 @@
     ],
     "allow_exec": [
       "tv_switch",
-      "tv_power"
+      "tv_power",
+      "tv_switch_alt",
+      "tv_power_alt"
     ]
   },
   "controller": {
     "name_contains": "VADER4",
     "profile": "dinput",
     "rumble_bridge": true,
-    "rumble_scale": 100
+    "rumble_scale": 100,
+    "fallback_name_contains": "8BitDo Pro 2",
+    "fallback_code_remap": [
+      [
+        305,
+        308
+      ],
+      [
+        308,
+        305
+      ]
+    ]
   },
   "desktop": {
     "trigger_threshold": 64,
@@ -289,6 +302,35 @@
           "omarchy.image-picker",
           "{\"source\":\"backgrounds\"}"
         ]
+      },
+      "tv_switch_alt": {
+        "buttons": [
+          314,
+          318
+        ],
+        "command": [
+          "rn-pad-tv",
+          "toggle"
+        ]
+      },
+      "tv_power_alt": {
+        "buttons": [
+          310,
+          317
+        ],
+        "command": [
+          "rn-pad-tv",
+          "power"
+        ]
+      },
+      "rest_alt": {
+        "buttons": [
+          315,
+          317
+        ],
+        "command": [
+          "rn-pad-rest"
+        ]
       }
     },
     "type_text": {
@@ -301,6 +343,10 @@
         "secret_service": "rn-pad",
         "secret_item": "bitwarden"
       }
-    }
+    },
+    "toggle_game_alt": [
+      311,
+      318
+    ]
   }
 }
