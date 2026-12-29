@@ -50,6 +50,7 @@ kodi/userdata/addon_data/peripheral.joystick/resources/buttonmaps/xml/linux/Flyd
 local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 local/bin/instalar-repack .local/bin/instalar-repack
 omarchy/plugins/rn.aircon .config/omarchy/plugins/rn.aircon
+omarchy/plugins/crmne.todoist .config/omarchy/plugins/crmne.todoist
 local/bin/rn-aircon .local/bin/rn-aircon
 local/bin/rn-agenda-contas .local/bin/rn-agenda-contas
 local/bin/rn-aircon-token .local/bin/rn-aircon-token
