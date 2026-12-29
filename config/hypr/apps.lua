@@ -18,3 +18,7 @@ o.window({ tag = "chromium-based-browser" }, { no_vrr = true })
 o.window({ tag = "firefox-based-browser" }, { no_vrr = true })
 -- Kodi's window class is "Kodi" (capital K), so the pattern needs [Kk]odi*.
 o.window("([Kk]odi.*|mpv|vlc)", { no_vrr = true })
+-- Big Picture do Steam: mesma janela gamescope, título "Steam". A UI varia
+-- de FPS e pisca no OLED com VRR; ao lançar o jogo o título vira o do jogo
+-- e o VRR volta sozinho.
+o.window({ class = "^gamescope$", title = "^Steam( Big Picture)?$" }, { no_vrr = true })
