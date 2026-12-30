@@ -39,7 +39,8 @@
         "keys": [
           "leftctrl",
           "w"
-        ]
+        ],
+        "on_release": true
       },
       "y": {
         "type": "key",
