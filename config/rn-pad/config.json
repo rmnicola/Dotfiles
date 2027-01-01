@@ -1,8 +1,6 @@
 {
   "passthrough": {
-    "classes": [
-      "kodi"
-    ],
+    "classes": [],
     "allow_exec": [
       "tv_switch",
       "tv_power",
@@ -120,8 +118,9 @@
       "home": {
         "type": "exec",
         "command": [
-          "rn-pad-steam",
-          "steam://open/bigpicture"
+          "uwsm-app",
+          "--",
+          "/usr/bin/steam"
         ]
       },
       "l3": {

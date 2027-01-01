@@ -61,8 +61,9 @@ rn-setup apply --only aircon        # LG sign-in
 - TV: copy `config/rn-pad-tv/config.json` to `~/.config/rn-pad-tv/config.json`
   and fill in its MAC address, then accept the pairing on the TV.
 - Bluetooth devices are paired by hand.
-- By hand for now: Steam and `gamescope`, Hydra
-  (`omarchy pkg aur add hydra-launcher-bin`), LACT, and the Emby add-on in Kodi.
+- By hand for now: Steam, Hydra
+  (`omarchy pkg aur add hydra-launcher-bin`), LACT, and the Jellyfin login in
+  MPV Shim.
 - LACT (desktop GPU only, -60 mV; the file names that exact card):
 
   ```sh

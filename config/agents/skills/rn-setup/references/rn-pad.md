@@ -19,8 +19,7 @@
   commit/fix.
 
 ## Chords e botões (config versionada é a fonte)
-- `toggle_game` **M1+R3** (manual; no Kodi em passthrough, religa os
-  atalhos até o foco sair — ver abaixo).
+- `toggle_game` **M1+R3** (manual).
 - `tv_switch` **M3+R3** → display TV↔monitor.
 - `tv_power` **M2+L3** → `rn-pad-tv power` (liga/desliga conforme o estado).
 - `rest` **M4+L3** → `rn-pad-rest` (descanso manual; ignora Stay Awake).
@@ -51,9 +50,11 @@
 - Modos moram no Hyprland (`config/hypr/monitors.lua`): TV
   `3840x2160@120` scale 3 10-bit SDR, ligada/desligada pelo flag dinâmico
   `use_tv` (lido de `$XDG_RUNTIME_DIR/rn-pad-tv.display`); monitor
-  `2560x1440@240` scale 1.6 (o simétrico). Desktop SDR em ambas; **HDR só
-  no gamescope da TV**. VRR: `misc.vrr = 2` global com `no_vrr` pra vídeo,
-  navegadores, Kodi/mpv/vlc (apps.lua) — VRR efetivo só em fullscreen de jogo.
+  `2560x1440@240` scale 1.6 (o simétrico). Desktop SDR em ambas; HDR entra
+  automático em fullscreen HDR via `render.cm_auto_hdr = 1` (mpv/Jellyfin
+  MPV Shim, jogos com HDR; global, TV e AOC). VRR: `misc.vrr = 2` global
+  com `no_vrr` pra vídeo, navegadores, mpv/vlc (apps.lua) — VRR efetivo
+  só em fullscreen de jogo.
 - Workspaces por blocos de 10 (monitor 1–10, TV 11–20); o daemon cicla só
   os primeiros 5 de cada bloco. Migração preserva slot; destino nunca é
   renumerado (incoming pega slot livre ou primeiro livre; sem ids temporários
@@ -75,16 +76,12 @@
   local por máquina. C1/webOS 6: WoL por pacote exige *TV On With Mobile
   → Turn on via Wi-Fi* ligado e *Quick Start+* **desligado**; EDID/HDMI na
   lista ≠ painel ligado — provar wake por ping/SSAP pós-boot.
-- Áudio default do sistema fica sempre no analógico (decisão); os scripts
-  só herdam/preservam isso: `rn-pad-steam` herda o sink padrão via
-  `PULSE_SINK` (não força o analógico) e `rn-pad-steam-audio` silencia a UI
-  do Steam quando a janela está em outra workspace, desfazendo apenas os
-  mutes que ele próprio aplicou. Steam abre via `rn-pad-steam` (Big Picture/gamescope).
-
-## Passthrough no Kodi
-- Com a classe `kodi` em foco, os atalhos de desktop desligam (exceto
-  `tv_switch`/`tv_power`); no mpv ou outra janela, voltam. M1+R3 no Kodi
-  religa os atalhos até o foco sair. Exige binário pós-`619d0ec`.
+- Áudio default do sistema fica sempre no analógico (decisão). Steam abre
+  normal (sem gamescope/Big Picture): `.desktop` do sistema e botão `Home`
+  do controle = `uwsm-app -- /usr/bin/steam`; `rn-pad-steam` e
+  `rn-pad-steam-audio` aposentados (gamescope fora do fluxo). Jogos diretos
+  (PengVIn/GTA, Longshot/Zelda) herdam a inibição de idle em fullscreen via
+  `apps.lua`.
 
 ## Descanso (tela preta OLED)
 - Manual pelo chord M4+L3 (ignora Stay Awake) ou automático pelo clone

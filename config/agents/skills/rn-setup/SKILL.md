@@ -5,7 +5,7 @@ description: >
   pós-instalação, pacotes, branches. Use também para mudar ou diagnosticar:
   rn-pad/controle, TV e troca de tela, descanso de tela, barra, relógio/agenda,
   workspaces, launcher, Zsh, Starship, foot, teclado/keyd, mouse, Bluetooth,
-  TPM/LUKS, GPU/LACT, Firefox, Kodi/Emby, Hydra, WhatsApp/Discord/Telegram,
+  TPM/LUKS, GPU/LACT, Firefox, Jellyfin/MPV Shim, Hydra, WhatsApp/Discord/Telegram,
   ar-condicionado. Some-se à skill omarchy: ela diz como o Omarchy funciona;
   esta, o que o usuário decidiu e onde versionar.
 ---
@@ -65,7 +65,7 @@ Específico deste setup:
 Índice por gatilho — o resto desta skill não duplica o conteúdo delas:
 - **TPM, kernel, GPU/LACT, pstore, Bluetooth, periféricos** → `references/hw-desktop.md`
 - **rn-pad, chords, TV/display, descanso, OSK, rumble** → `references/rn-pad.md`
-- **apps, Firefox, chat (AUR), Quill, Kodi, Hydra, Plume, System Updates** → `references/apps.md`
+- **apps, Firefox, chat (AUR), Quill, Jellyfin, Hydra, Plume, System Updates** → `references/apps.md`
 - **bar, relógio/calendário, workspaces, launcher/dock, foot, browser** → `references/desktop-ui.md`
 - **ar-condicionado LG** → `references/aircon.md`
 - **Zsh, shell, Starship, Neovim, OpenCode, XDG, agentes** → `references/shell.md`

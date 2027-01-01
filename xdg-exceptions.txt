@@ -40,7 +40,3 @@
 
 # Radicle local identity/state (machine state, never versioned).
 .radicle
-
-# Kodi media center home (userdata/playercorefactory.xml is linked from
-# Dotfiles; database, thumbnails and addon state stay here).
-.kodi

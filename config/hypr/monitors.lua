@@ -38,6 +38,11 @@
 -- vídeo/navegador (fullscreen de vídeo piscava no OLED).
 hl.config({ misc = { vrr = 2 } })
 
+-- HDR automático em fullscreen: conteúdo HDR (PQ/HLG) em fullscreen pede
+-- HDR na saída; desktop e conteúdo SDR continuam em SDR (srgb). Usado pelo
+-- mpv/Jellyfin MPV Shim p/ passthrough HDR na TV sem trocar o modo do desktop.
+hl.config({ render = { cm_auto_hdr = 1 } })
+
 -- TV (LG WebOS) profile ------------------------------------------------------
 -- The TV is identified by its EDID description, not by the HDMI connector.
 local function is_tv_monitor(monitor)
@@ -66,7 +71,9 @@ local use_tv = tv_in_use()
 -- A choice saved in the panel still wins, as that is applied after this file.
 -- Desktop is SDR on every output (srgb transfer, no HDR metadata). The TV
 -- keeps 10-bit color depth for smoother gradients, just without HDR.
--- HDR itself is only requested by gamescope in rn-pad-steam, never here.
+-- HDR is requested per-surface: render.cm_auto_hdr = 1 below turns on HDR
+-- automatically for fullscreen HDR content (mpv/Jellyfin MPV Shim, jogos
+-- com HDR).
 hl.monitor({
   output = "desc:LG Electronics LG TV SSCR2 0x01010101",
   mode = "3840x2160@120",

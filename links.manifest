@@ -10,7 +10,6 @@ agents/skills/rn-setup      .codex/skills/rn-setup
 agents/skills/rn-setup      .pi/agent/skills/rn-setup
 agents/skills/rn-setup      .gemini/config/skills/rn-setup
 agents/skills/rn-setup      .hermes/skills/rn-setup
-applications/steam.desktop  .local/share/applications/steam.desktop
 omarchy/plugins/rn.bar .config/omarchy/plugins/rn.bar
 omarchy/plugins/rn.dock .config/omarchy/plugins/rn.dock
 omarchy/plugins/io.github.qempexe.plume .config/omarchy/plugins/io.github.qempexe.plume
@@ -27,8 +26,6 @@ foot/foot.ini             .config/foot/foot.ini
 rn-pad/config.json          .config/rn-pad/config.json
 rn-pad/osk/shell.qml        .config/rn-pad/osk/shell.qml
 rn-pad/rest-shell           .config/rn-pad/rest-shell
-local/bin/rn-pad-steam      .local/bin/rn-pad-steam
-local/bin/rn-pad-steam-audio .local/bin/rn-pad-steam-audio
 systemd/user/rn-pad.service .config/systemd/user/rn-pad.service
 systemd/user/opencode.service .config/systemd/user/opencode.service
 hypr/monitors.lua           .config/hypr/monitors.lua
@@ -44,9 +41,7 @@ hypr/apps.lua               .config/hypr/apps.lua
 hypr/input.lua              .config/hypr/input.lua
 omarchy/keyboard-layouts    .config/omarchy/keyboard-layouts
 mpv/mpv.conf                  .config/mpv/mpv.conf
-kodi/userdata/playercorefactory.xml .kodi/userdata/playercorefactory.xml
-kodi/userdata/keymaps/rn-pad.xml .kodi/userdata/keymaps/rn-pad.xml
-kodi/userdata/addon_data/peripheral.joystick/resources/buttonmaps/xml/linux/Flydigi_Flydigi_VADER4_20b_8a.xml .kodi/userdata/addon_data/peripheral.joystick/resources/buttonmaps/xml/linux/Flydigi_Flydigi_VADER4_20b_8a.xml
+mpv/mpv.conf                  .config/jellyfin-mpv-shim/mpv.conf
 local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 local/bin/instalar-repack .local/bin/instalar-repack
 omarchy/plugins/rn.aircon .config/omarchy/plugins/rn.aircon

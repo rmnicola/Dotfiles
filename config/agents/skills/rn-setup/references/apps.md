@@ -47,13 +47,21 @@ pacote mantido (Quill).
 - **SuperWhisper:** backend de ditado do Omarchy (push-to-talk Right Alt via
   Omarchy; depende do layout intl — ver hw-desktop/keyd). Segue o microfone
   padrão do sistema; quando o FreeClip (HFP) falha, grava pela interface USB.
-- **Kodi/Emby:** `kodi-gles` + `kodi-addon-peripheral-joystick`; mapa do
-  Vader, `playercorefactory.xml` e `mpv.conf` linkados do Dotfiles — o Kodi
-  delega o vídeo ao mpv externo (`gpu-next`/Vulkan) p/ HDR e tone-mapping.
-  O addon EmbyNextGen e a conta são manuais (login na UI do Kodi; usar
-  hostname em vez de IP — o endereço real fica só na máquina;
-  `servers_*.json` com token nunca versiona). Teste de passthrough HDR na
-  TV fica na nota local de migração.
+- **Jellyfin / MPV Shim:** `jellyfin-mpv-shim` (`extra`), cliente leve de
+  Jellyfin com mpv embutido (UI desenhada no mpv; `gpu-next`/Vulkan p/ HDR).
+  Config em `~/.config/jellyfin-mpv-shim/` (`mpv.conf` com as mesmas linhas
+  do `~/.config/mpv/mpv.conf`; `conf.json` com `fullscreen: true`, sem
+  transcode, sem gamepad). Login manual na UI (hostname, não IP; tokens
+  nunca versionam). Servidor Jellyfin no homelab via Docker
+  (`lscr.io/linuxserver/jellyfin`, host 8097→8096, BaseUrl `/jellyfin`;
+  conectar pelo hostname mDNS, URL `http://<hostname>:8097/jellyfin` —
+  sem porta o shim assume 8096). Emby removido do compose/Caddy em
+  2027-01-01, config antiga preservada no volume do servidor. Progresso
+  do Emby importado por caminho de arquivo (641 assistidos + 3 em
+  andamento). HDR na TV validado pelo usuário em 2027-01-01 com
+  `render.cm_auto_hdr = 1` + `mpv.conf` `gpu-next`. Também instalar
+  `mpv-shim-default-shaders` (extra) p/ o profile manager. Substituiu o
+  Kodi + EmbyNextGen (removidos em 2027-01-01).
 - **Hydra Launcher:** manual, fora da step `apps`; instalar com
   `omarchy pkg aur add hydra-launcher-bin`. Downloads em `~/Games`, nunca
   `~/Downloads` (quebrava o game drive do UMU-Proton); `/Games` na raiz
@@ -62,8 +70,9 @@ pacote mantido (Quill).
   prefixo. EA FC 27 exige GE-Proton11-19 no registro do jogo.
 - **qBittorrent:** permanente (`extra`), instalado pela step `apps`.
 - **Steam/gaming:** manual, fora do setup (pacotes, drive, formatação).
-  O override `config/applications/steam.desktop` (gamescope -f
-  `-gamepadui`) continua versionado como launch config.
+  Steam normal, sem gamescope/Big Picture; o override de `steam.desktop`
+  foi removido (usa o do sistema). HDR automático global em
+  `monitors.lua` (jogos com HDR). gamescope fora do fluxo.
 - **Ícones tematizados:** gerador `omarchy-themed-icons` (hook 98) recolore
   ícones de apps a partir da paleta; backups `.orig`; monocromáticos são
   remapeados preservando a polaridade, arte/símbolos são pulados. Ocultar
