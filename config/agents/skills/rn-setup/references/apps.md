@@ -60,8 +60,11 @@ pacote mantido (Quill).
   do Emby importado por caminho de arquivo (641 assistidos + 3 em
   andamento). HDR na TV validado pelo usuário em 2027-01-01 com
   `render.cm_auto_hdr = 1` + `mpv.conf` `gpu-next`. Também instalar
-  `mpv-shim-default-shaders` (extra) p/ o profile manager. Substituiu o
-  Kodi + EmbyNextGen (removidos em 2027-01-01).
+  `mpv-shim-default-shaders` (extra) p/ o profile manager. HDR forçado
+  contextual (F8 via `config/mpv/input.conf` -> `scripts/hdr_force.lua`):
+  ON = SDR→HDR (PQ/BT.2020, inverse tone map, target-peak 800) ou HDR→SDR
+  (sRGB/BT.709); OFF volta a `source`; reseta no próximo arquivo. Sem
+  chord no rn-pad. Substituiu o Kodi + EmbyNextGen (removidos em 2027-01-01).
 - **Hydra Launcher:** manual, fora da step `apps`; instalar com
   `omarchy pkg aur add hydra-launcher-bin`. Downloads em `~/Games`, nunca
   `~/Downloads` (quebrava o game drive do UMU-Proton); `/Games` na raiz

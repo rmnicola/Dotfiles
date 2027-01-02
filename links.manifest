@@ -42,6 +42,10 @@ hypr/input.lua              .config/hypr/input.lua
 omarchy/keyboard-layouts    .config/omarchy/keyboard-layouts
 mpv/mpv.conf                  .config/mpv/mpv.conf
 mpv/mpv.conf                  .config/jellyfin-mpv-shim/mpv.conf
+mpv/input.conf                .config/mpv/input.conf
+mpv/input.conf                .config/jellyfin-mpv-shim/input.conf
+mpv/scripts                   .config/mpv/scripts
+mpv/scripts                   .config/jellyfin-mpv-shim/scripts
 local/bin/omarchy-themed-icons .local/bin/omarchy-themed-icons
 local/bin/instalar-repack .local/bin/instalar-repack
 omarchy/plugins/rn.aircon .config/omarchy/plugins/rn.aircon
