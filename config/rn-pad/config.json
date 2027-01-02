@@ -4,8 +4,7 @@
     "allow_exec": [
       "tv_switch",
       "tv_power",
-      "tv_switch_alt",
-      "tv_power_alt"
+      "tv_switch_alt"
     ]
   },
   "controller": {
@@ -297,16 +296,6 @@
           "toggle"
         ]
       },
-      "tv_power_alt": {
-        "buttons": [
-          310,
-          317
-        ],
-        "command": [
-          "rn-pad-tv",
-          "power"
-        ]
-      },
       "rest_alt": {
         "buttons": [
           315,
@@ -336,6 +325,17 @@
           "sh",
           "-c",
           "HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -1) hyprctl dispatch 'hl.dsp.window.close()'"
+        ]
+      },
+      "hdr_toggle": {
+        "buttons": [
+          310,
+          317
+        ],
+        "command": [
+          "wtype",
+          "-k",
+          "F8"
         ]
       }
     },
